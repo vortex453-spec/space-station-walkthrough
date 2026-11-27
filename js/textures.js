@@ -1,0 +1,272 @@
+// Procedural canvas textures (no downloads).
+import * as THREE from '../vendor/three.module.js';
+import { mulberry } from './maze.js';
+
+const R = mulberry(4242);
+export function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+export function tex(c, repeat = 1, srgb = true) {
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  if (repeat !== 1) t.repeat.set(repeat, repeat);
+  return t;
+}
+function noise(g, w, h, amt) {
+  const d = g.getImageData(0, 0, w, h), p = d.data;
+  for (let i = 0; i < p.length; i += 4) { const n = (R() - 0.5) * amt; p[i] += n; p[i + 1] += n; p[i + 2] += n; }
+  g.putImageData(d, 0, 0);
+}
+function grime(g, w, h, count, alpha = 0.06, col = '25,22,18') {
+  for (let i = 0; i < count; i++) {
+    const x = R() * w, y = R() * h, r = 10 + R() * 60;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(${col},${alpha * (0.5 + R())})`); gr.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+}
+function seam(g, x0, y0, x1, y1, dark = 'rgba(0,0,0,0.55)', light = 'rgba(255,255,255,0.18)') {
+  g.strokeStyle = dark; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+  g.strokeStyle = light; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 2, y0 + 2); g.lineTo(x1 + 2, y1 + 2); g.stroke();
+}
+function rivets(g, x0, y0, x1, y1, n) {
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(x + 1, y + 1, 2.2, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill();
+  }
+}
+function hazard(g, x, y, w, h, s = 14) {
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.fillStyle = '#d9a91c'; g.fillRect(x, y, w, h); g.fillStyle = '#151515';
+  for (let i = -h; i < w + h; i += s * 2) { g.beginPath(); g.moveTo(x + i, y + h); g.lineTo(x + i + s, y + h); g.lineTo(x + i + s + h, y); g.lineTo(x + i + h, y); g.fill(); }
+  g.restore();
+}
+
+// Corridor wall: 3m wide x 3.4m tall. Canvas top = top of wall.
+export function wallCorridor(variant = 0) {
+  const W = 512, H = 580; const [c, g] = canvas(W, H);
+  const base = ['#8e908c', '#868a88', '#93928b'][variant % 3];
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  noise(g, W, H, 14);
+  // upper service band (pipes run here)
+  g.fillStyle = '#4b4f52'; g.fillRect(0, 0, W, 112);
+  for (let y = 6; y < 112; y += 9) { g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, y, W, 3); }
+  // vertical panel seams
+  for (const x of [2, 170, 341, 510]) seam(g, x, 112, x, H);
+  // horizontal seams
+  for (const y of [112, 300, 360, 560]) seam(g, 0, y, W, y);
+  // mid panels with details
+  for (let i = 0; i < 3; i++) {
+    const x = i * 170 + 14;
+    if (R() < 0.5) { // vent
+      g.fillStyle = '#2c2f31'; g.fillRect(x + 30, 150, 100, 60);
+      for (let k = 0; k < 7; k++) { g.fillStyle = '#6b6f71'; g.fillRect(x + 32, 154 + k * 8, 96, 3); }
+    } else { // inset box + label
+      g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 2; g.strokeRect(x + 20, 140, 120, 120);
+      g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(x + 22, 142, 116, 116);
+    }
+    if (R() < 0.6) { g.fillStyle = '#e8e4d8'; g.fillRect(x + 10, 270, 46, 14); g.fillStyle = '#222'; g.font = 'bold 10px monospace'; g.fillText('S-' + (10 + Math.floor(R() * 89)), x + 13, 281); }
+    if (R() < 0.35) hazard(g, x + 100, 268, 50, 16, 8);
+    rivets(g, i * 170 + 10, 122, i * 170 + 160, 122, 8);
+  }
+  // lower cabinets (lockers)
+  for (let i = 0; i < 6; i++) {
+    const x = i * 85 + 4;
+    g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x + 4, 368, 76, 186);
+    seam(g, x + 2, 364, x + 2, 558);
+    g.fillStyle = '#2a2c2e'; g.fillRect(x + 64, 440, 6, 34); // handle
+    g.fillStyle = 'rgba(0,0,0,0.35)'; for (let k = 0; k < 4; k++) g.fillRect(x + 14, 380 + k * 6, 40, 2);
+  }
+  g.fillStyle = '#2a2b2c'; g.fillRect(0, 560, W, 20); // kick plate
+  grime(g, W, H, 50, 0.08);
+  const gr = g.createLinearGradient(0, H - 200, 0, H); gr.addColorStop(0, 'rgba(20,18,15,0)'); gr.addColorStop(1, 'rgba(20,18,15,0.45)');
+  g.fillStyle = gr; g.fillRect(0, H - 200, W, 200);
+  return c;
+}
+
+export function wallRoom(stripe = '#3d6f9e', base = '#a9aca8') {
+  const W = 512, H = 580; const [c, g] = canvas(W, H);
+  g.fillStyle = base; g.fillRect(0, 0, W, H); noise(g, W, H, 10);
+  g.fillStyle = '#5c6064'; g.fillRect(0, 0, W, 60);
+  for (const x of [2, 256, 510]) seam(g, x, 60, x, H);
+  for (const y of [60, 230, 540]) seam(g, 0, y, W, y);
+  g.fillStyle = stripe; g.fillRect(0, 300, W, 26);
+  g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, 300, W, 3);
+  for (let i = 0; i < 2; i++) { g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 2; g.strokeRect(i * 256 + 30, 90, 196, 110); rivets(g, i * 256 + 12, 72, i * 256 + 244, 72, 10); }
+  g.fillStyle = '#333537'; g.fillRect(0, 540, W, 40);
+  grime(g, W, H, 25, 0.05);
+  return c;
+}
+
+export function floorGrate() {
+  const S = 512; const [c, g] = canvas(S, S);
+  g.fillStyle = '#34383b'; g.fillRect(0, 0, S, S);
+  const step = 16;
+  for (let y = 4; y < S; y += step) for (let x = 4; x < S; x += step * 2.5) {
+    g.fillStyle = '#060707'; g.fillRect(x, y + 3, step * 2.5 - 6, step - 7);
+  }
+  // frame
+  g.strokeStyle = '#1b1d1f'; g.lineWidth = 10; g.strokeRect(0, 0, S, S);
+  g.strokeStyle = '#4d5256'; g.lineWidth = 2; g.strokeRect(6, 6, S - 12, S - 12);
+  for (const x of [S / 2]) { g.fillStyle = '#1e2022'; g.fillRect(x - 5, 0, 10, S); }
+  noise(g, S, S, 16); grime(g, S, S, 30, 0.12, '10,10,10');
+  return c;
+}
+export function floorPlate() {
+  const S = 512; const [c, g] = canvas(S, S);
+  g.fillStyle = '#4a4e52'; g.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += 24) for (let x = (y / 24) % 2 * 12; x < S; x += 24) {
+    g.save(); g.translate(x, y); g.rotate(((x + y) / 24) % 2 ? 0.7 : -0.7);
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(-7, -1.5, 14, 3); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(-7, 1.5, 14, 2); g.restore();
+  }
+  seam(g, 0, 2, S, 2); seam(g, 2, 0, 2, S); seam(g, 0, S / 2, S, S / 2); seam(g, S / 2, 0, S / 2, S);
+  noise(g, S, S, 12); grime(g, S, S, 30, 0.08);
+  return c;
+}
+export function ceilingGrate() {
+  const S = 256; const [c, g] = canvas(S, S);
+  g.fillStyle = '#1a1c1e'; g.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += 16) for (let x = 0; x < S; x += 16) { g.fillStyle = '#2f3336'; g.fillRect(x, y, 14, 2); g.fillRect(x, y, 2, 14); }
+  g.fillStyle = '#3c4044'; g.fillRect(0, 0, S, 8); g.fillRect(0, 0, 8, S); g.fillRect(S / 2 - 4, 0, 8, S);
+  noise(g, S, S, 10);
+  return c;
+}
+export function crate(kind = 0) {
+  const S = 256; const [c, g] = canvas(S, S);
+  const cols = ['#5b6747', '#6b5a3c', '#4f5a62', '#7a3f2a'];
+  g.fillStyle = cols[kind % 4]; g.fillRect(0, 0, S, S); noise(g, S, S, 18);
+  g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 14; g.strokeRect(7, 7, S - 14, S - 14);
+  g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 3; g.strokeRect(16, 16, S - 32, S - 32);
+  g.lineWidth = 10; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.moveTo(16, 16); g.lineTo(S - 16, S - 16); g.stroke();
+  g.fillStyle = 'rgba(235,230,215,0.85)'; g.font = 'bold 28px monospace'; g.fillText(['SUPPLY', 'RATIONS', 'O2 CELLS', 'PARTS'][kind % 4], 30, 120);
+  g.font = 'bold 18px monospace'; g.fillText('LOT ' + (100 + Math.floor(R() * 900)), 30, 150);
+  hazard(g, 20, S - 46, 60, 22, 8);
+  grime(g, S, S, 20, 0.1);
+  return c;
+}
+export function barrel() {
+  const [c, g] = canvas(256, 128);
+  g.fillStyle = '#a4521d'; g.fillRect(0, 0, 256, 128); noise(g, 256, 128, 20);
+  for (const y of [8, 60, 112]) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, y, 256, 8); }
+  g.fillStyle = '#e9e1c9'; g.fillRect(90, 24, 70, 28); g.fillStyle = '#111'; g.font = 'bold 14px monospace'; g.fillText('COOLANT', 94, 43);
+  grime(g, 256, 128, 15, 0.12);
+  return c;
+}
+export function locker() {
+  const [c, g] = canvas(128, 256);
+  g.fillStyle = '#58626b'; g.fillRect(0, 0, 128, 256); noise(g, 128, 256, 12);
+  seam(g, 64, 0, 64, 256);
+  for (const x of [8, 72]) { for (let k = 0; k < 5; k++) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(x + 8, 20 + k * 7, 32, 3); } g.fillStyle = '#c9c2a8'; g.fillRect(x + 6, 70, 30, 10); g.fillStyle = '#222'; g.fillRect(x + 44, 110, 4, 26); }
+  grime(g, 128, 256, 8, 0.08);
+  return c;
+}
+export function door() {
+  const [c, g] = canvas(128, 256);
+  g.fillStyle = '#6c7378'; g.fillRect(0, 0, 128, 256); noise(g, 128, 256, 12);
+  hazard(g, 0, 210, 128, 30, 12);
+  g.fillStyle = '#1b2228'; g.fillRect(30, 50, 68, 40); g.fillStyle = 'rgba(120,170,200,0.25)'; g.fillRect(32, 52, 64, 36);
+  g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 3; g.strokeRect(10, 10, 108, 190);
+  rivets(g, 16, 18, 112, 18, 8);
+  return c;
+}
+export function hazardTex() { const [c, g] = canvas(128, 32); hazard(g, 0, 0, 128, 32, 12); return c; }
+export function rack() {
+  const [c, g] = canvas(128, 256);
+  g.fillStyle = '#121416'; g.fillRect(0, 0, 128, 256);
+  for (let y = 6; y < 250; y += 14) { g.fillStyle = '#25292d'; g.fillRect(6, y, 116, 11);
+    for (let k = 0; k < 6; k++) if (R() < 0.6) { g.fillStyle = ['#2cff7a', '#3fa9ff', '#ffb02c', '#ff3b3b'][Math.floor(R() * 4)]; g.fillRect(12 + k * 7, y + 4, 3, 3); }
+    g.fillStyle = '#3a4046'; g.fillRect(70, y + 3, 46, 5); }
+  return c;
+}
+export function poster(k) {
+  const [c, g] = canvas(128, 180);
+  const bg = ['#14213d', '#3d1414', '#143d2a', '#2b1a3d'][k % 4];
+  g.fillStyle = bg; g.fillRect(0, 0, 128, 180);
+  const gr = g.createRadialGradient(64, 80, 5, 64, 80, 45); gr.addColorStop(0, ['#ffcf7a', '#ff7a5c', '#7affc0', '#d18cff'][k % 4]); gr.addColorStop(1, bg);
+  g.fillStyle = gr; g.beginPath(); g.arc(64, 80, 42, 0, 7); g.fill();
+  if (k % 2 === 0) { g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 2; g.beginPath(); g.ellipse(64, 80, 60, 12, -0.3, 0, 7); g.stroke(); }
+  g.fillStyle = '#eee'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center';
+  g.fillText(['VISIT KEPLER', 'STAY ALERT', 'HOME: EARTH', 'NEBULA RUN'][k % 4], 64, 150);
+  g.font = '9px sans-serif'; g.fillText(['22b · The Ringed Jewel', 'Report sparks to Eng.', 'Miss you, Dad x', 'Season 4 Finals'][k % 4], 64, 166);
+  return c;
+}
+export function photo(k) {
+  const [c, g] = canvas(64, 48);
+  g.fillStyle = '#ddd'; g.fillRect(0, 0, 64, 48);
+  g.fillStyle = ['#6aa0c8', '#c89a6a', '#7cc86a'][k % 3]; g.fillRect(4, 4, 56, 40);
+  g.fillStyle = '#3b2a20'; g.beginPath(); g.arc(24, 30, 8, 0, 7); g.arc(42, 28, 9, 0, 7); g.fill();
+  return c;
+}
+export function sign(text, sub = '') {
+  const [c, g] = canvas(256, 128);
+  g.fillStyle = '#0b0f12'; g.fillRect(0, 0, 256, 128);
+  g.strokeStyle = '#d9a91c'; g.lineWidth = 6; g.strokeRect(6, 6, 244, 116);
+  g.fillStyle = '#ffd36b'; g.font = 'bold 44px monospace'; g.textAlign = 'center'; g.fillText(text, 128, 66);
+  g.font = 'bold 18px monospace'; g.fillStyle = '#9fd4ff'; g.fillText(sub, 128, 100);
+  return c;
+}
+export function hull() {
+  const S = 256; const [c, g] = canvas(S, S);
+  g.fillStyle = '#3c4146'; g.fillRect(0, 0, S, S); noise(g, S, S, 16);
+  for (const p of [0, 128]) { seam(g, p + 2, 0, p + 2, S); seam(g, 0, p + 2, S, p + 2); }
+  rivets(g, 8, 10, 248, 10, 16);
+  grime(g, S, S, 20, 0.12);
+  return c;
+}
+
+// Animated console screens
+export class Screens {
+  constructor() {
+    this.items = [];
+    const kinds = ['code', 'graph', 'radar', 'status', 'code2', 'graph2'];
+    kinds.forEach((k, i) => {
+      const [c, g] = canvas(256, 160);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      this.items.push({ kind: k, c, g, t, lines: [], hue: [190, 140, 30, 200, 100, 170][i] });
+    });
+    this.acc = 0; this.time = 0;
+    this.words = ['NAV', 'SYS', 'O2', 'REACTOR', 'HULL', 'COMMS', 'DOCK', 'GRAV', 'SHIELD', 'PWR', 'THERM', 'CREW'];
+  }
+  update(dt) {
+    this.time += dt; this.acc += dt;
+    if (this.acc < 0.1) return; this.acc = 0;
+    const T = this.time;
+    for (const s of this.items) {
+      const g = s.g; const col = `hsl(${s.hue},90%,62%)`;
+      g.fillStyle = 'rgba(2,8,12,1)'; g.fillRect(0, 0, 256, 160);
+      g.strokeStyle = `hsla(${s.hue},80%,50%,0.25)`; g.lineWidth = 1;
+      for (let x = 0; x < 256; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 160); g.stroke(); }
+      for (let y = 0; y < 160; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+      g.fillStyle = col; g.strokeStyle = col; g.font = '11px monospace';
+      if (s.kind.startsWith('code')) {
+        if (s.lines.length === 0 || Math.random() < 0.6) {
+          s.lines.push(`${this.words[Math.floor(Math.random() * 12)]}.${Math.floor(Math.random() * 999).toString().padStart(3, '0')} 0x${Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0')} ${Math.random() < 0.15 ? 'WARN' : 'OK'}`);
+          if (s.lines.length > 12) s.lines.shift();
+        }
+        s.lines.forEach((l, i) => { g.fillStyle = l.endsWith('WARN') ? '#ffb02c' : col; g.fillText(l, 8, 16 + i * 12); });
+        if (Math.floor(T * 3) % 2) g.fillRect(8, 16 + s.lines.length * 12 - 9, 7, 10);
+      } else if (s.kind.startsWith('graph')) {
+        g.lineWidth = 2; g.beginPath();
+        for (let x = 0; x < 256; x += 2) { const y = 60 + Math.sin(x * 0.05 + T * 4) * 22 * Math.sin(T * 0.7 + x * 0.01) + Math.sin(x * 0.3 + T * 9) * 4; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+        g.stroke();
+        for (let i = 0; i < 12; i++) { const h = 10 + 30 * (0.5 + 0.5 * Math.sin(T * 2 + i * 1.3 + Math.sin(T * 5 + i))); g.globalAlpha = 0.8; g.fillRect(10 + i * 20, 150 - h, 14, h); }
+        g.globalAlpha = 1; g.fillText('FLUX ' + (50 + 10 * Math.sin(T)).toFixed(2), 8, 14);
+      } else if (s.kind === 'radar') {
+        const cx = 128, cy = 80; g.lineWidth = 1;
+        for (const r of [20, 40, 60, 75]) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
+        const a = T * 1.5; g.fillStyle = `hsla(${s.hue},90%,60%,0.25)`; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 75, a - 0.6, a); g.fill();
+        g.fillStyle = col; for (let i = 0; i < 6; i++) { const ba = i * 1.7 + 0.3, br = 20 + (i * 37) % 55; const f = ((a - ba) % 6.283 + 6.283) % 6.283; g.globalAlpha = Math.max(0.1, 1 - f / 3); g.fillRect(cx + Math.cos(ba) * br - 2, cy + Math.sin(ba) * br - 2, 4, 4); }
+        g.globalAlpha = 1; g.fillText('CONTACTS: 6', 6, 14); g.fillText('RANGE 40Mm', 170, 154);
+      } else {
+        const ws = ['REACTOR', 'LIFE SUP', 'GRAVITY', 'SHIELDS', 'COMMS', 'HULL'];
+        ws.forEach((w, i) => {
+          const v = 0.5 + 0.45 * Math.sin(T * 0.6 + i * 2.1); const warn = i === 5 && Math.floor(T * 2) % 2;
+          g.fillStyle = warn ? '#ff4040' : col; g.fillText(w, 8, 20 + i * 22);
+          g.strokeRect(90, 11 + i * 22, 150, 11); g.fillRect(92, 13 + i * 22, 146 * v, 7);
+        });
+      }
+      s.t.needsUpdate = true;
+    }
+  }
+}

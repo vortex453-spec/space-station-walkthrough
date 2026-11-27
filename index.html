@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Station Kestrel — 3D Walkthrough</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif;color:#cfe6ff}
+  #app canvas{display:block}
+  #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(10,20,30,.82),rgba(0,0,0,.95));cursor:pointer;z-index:10;transition:opacity .6s}
+  #overlay.gone{opacity:0;pointer-events:none}
+  .card{max-width:560px;padding:34px 40px;border:1px solid #2c4a63;background:rgba(6,14,22,.85);box-shadow:0 0 40px rgba(60,160,255,.15)}
+  h1{margin:0 0 4px;font-size:30px;letter-spacing:.12em;color:#ffd36b}
+  .sub{color:#7fa8c8;margin-bottom:20px;font-size:14px}
+  table{border-collapse:collapse;font-size:15px;width:100%}
+  td{padding:4px 8px}td:first-child{color:#ffd36b;white-space:nowrap;font-family:monospace;font-size:14px}
+  .go{margin-top:22px;text-align:center;font-size:20px;letter-spacing:.2em;color:#9fd4ff;animation:blink 1.4s infinite}
+  @keyframes blink{50%{opacity:.35}}
+  #label{position:fixed;top:16px;left:50%;transform:translateX(-50%);padding:6px 18px;background:rgba(4,10,16,.6);border:1px solid #2c4a63;font-size:15px;letter-spacing:.12em;text-transform:uppercase;color:#cfe6ff;white-space:nowrap;z-index:5}
+  #label.pulse{animation:pl .8s}
+  @keyframes pl{0%{color:#ffd36b;border-color:#ffd36b}100%{}}
+  #hint{position:fixed;left:14px;bottom:12px;font-size:12px;color:#8fb0c8;background:rgba(4,10,16,.5);padding:6px 10px;z-index:5;line-height:1.5}
+  #hint.hidden{display:none}
+  #prompt{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);padding:8px 16px;background:rgba(30,20,0,.7);border:1px solid #d9a91c;color:#ffd36b;font-size:15px;display:none;z-index:5}
+  #map{position:fixed;top:14px;right:14px;width:245px;height:245px;border:1px solid #2c4a63;display:none;z-index:5;image-rendering:pixelated}
+  #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:8}
+  #mute,#fps{position:fixed;right:14px;bottom:12px;font-size:12px;color:#ffd36b;z-index:5}
+  #fps{bottom:30px;color:#7f7}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000;color:#9fd4ff;z-index:20;letter-spacing:.2em}
+  .cross{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(200,230,255,.35);z-index:4}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="cross"></div>
+<div id="label">DECK 2</div>
+<div id="hint">↑ ↓ move · ← → turn · A/D strafe · Shift run · click for mouse look (Esc to release) · Tab/N map · E/Q lift · M mute · H hide</div>
+<div id="prompt"></div>
+<canvas id="map" width="245" height="245"></canvas>
+<div id="mute"></div><div id="fps"></div>
+<div id="fade"></div>
+<div id="overlay"><div class="card">
+  <h1>STATION KESTREL</h1>
+  <div class="sub">Deep-space station · 3 decks · somewhere in the Kepler system.<br>Find the Captain's Bridge on the top deck… if you can.</div>
+  <table>
+    <tr><td>↑ / W</td><td>Walk forward</td></tr>
+    <tr><td>↓ / S</td><td>Walk backward</td></tr>
+    <tr><td>← →</td><td>Turn left / right</td></tr>
+    <tr><td>A / D</td><td>Strafe</td></tr>
+    <tr><td>Shift</td><td>Run</td></tr>
+    <tr><td>Mouse</td><td>Look around (click the view; Esc releases)</td></tr>
+    <tr><td>E / Q</td><td>Ride a lift up / down (stand on the yellow pad)</td></tr>
+    <tr><td>Tab / N</td><td>Toggle the map of where you've been (off by default)</td></tr>
+    <tr><td>M</td><td>Mute sound</td></tr>
+  </table>
+  <div class="go">CLICK TO START</div>
+</div></div>
+<div id="loading">LOADING STATION…</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
