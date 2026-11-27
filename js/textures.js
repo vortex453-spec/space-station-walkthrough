@@ -270,3 +270,55 @@ export class Screens {
     }
   }
 }
+
+// ---- lift wayfinding art ----
+function arrowsUD(g, x, y, s, col) {
+  g.fillStyle = col;
+  g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * 0.8, y - s * 0.15); g.lineTo(x - s * 0.8, y - s * 0.15); g.fill();
+  g.beginPath(); g.moveTo(x, y + s); g.lineTo(x + s * 0.8, y + s * 0.15); g.lineTo(x - s * 0.8, y + s * 0.15); g.fill();
+}
+function glowPanel(g, w, h) {
+  g.fillStyle = '#021418'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#30e8ff'; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12);
+  g.shadowColor = '#30e8ff'; g.shadowBlur = 18;
+}
+export function liftSign(letter) {
+  const [c, g] = canvas(512, 256); glowPanel(g, 512, 256);
+  arrowsUD(g, 95, 128, 70, '#7ff6ff');
+  g.fillStyle = '#d8fdff'; g.font = 'bold 120px sans-serif'; g.textBaseline = 'middle'; g.fillText('LIFT', 175, 112);
+  g.font = 'bold 44px sans-serif'; g.fillStyle = '#7ff6ff'; g.fillText(letter + ' · ALL DECKS', 180, 205);
+  return c;
+}
+export function waySign(letter, dir) {
+  const [c, g] = canvas(512, 196); glowPanel(g, 512, 196);
+  g.fillStyle = '#d8fdff'; g.textBaseline = 'middle'; g.font = 'bold 84px sans-serif';
+  const arrow = (x, y, flip) => { g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); g.fillStyle = '#7ff6ff'; g.beginPath(); g.moveTo(-55, -18); g.lineTo(10, -18); g.lineTo(10, -48); g.lineTo(60, 0); g.lineTo(10, 48); g.lineTo(10, 18); g.lineTo(-55, 18); g.fill(); g.restore(); };
+  arrowsUD(g, dir === 'R' ? 60 : 452, 98, 38, '#7ff6ff');
+  if (dir === 'R') { g.fillText('LIFT ' + letter, 110, 100); arrow(430, 98, false); }
+  else { arrow(82, 98, true); g.fillText('LIFT ' + letter, 160, 100); }
+  return c;
+}
+export function liftDoor() {
+  const [c, g] = canvas(128, 256);
+  const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, '#9aa4ab'); gr.addColorStop(0.5, '#c9d2d8'); gr.addColorStop(1, '#8e989f');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 256);
+  for (let y = 0; y < 256; y += 2) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; g.fillRect(0, y, 128, 1); }
+  g.fillStyle = '#30e8ff'; g.fillRect(0, 118, 128, 10);
+  arrowsUD(g, 64, 70, 26, '#0b5f6a');
+  g.fillStyle = '#0b5f6a'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText('LIFT', 64, 170);
+  return c;
+}
+export function liftPad() {
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = '#062a30'; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#30e8ff'; g.lineWidth = 6; for (const r of [120, 90]) { g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); }
+  arrowsUD(g, 128, 128, 60, '#7ff6ff');
+  return c;
+}
+export function beamTex() {
+  const [c, g] = canvas(64, 256);
+  const gr = g.createLinearGradient(0, 256, 0, 0); gr.addColorStop(0, 'rgba(120,250,255,0.9)'); gr.addColorStop(0.5, 'rgba(60,220,255,0.35)'); gr.addColorStop(1, 'rgba(60,220,255,0.6)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+  for (let y = 0; y < 256; y += 16) { g.fillStyle = 'rgba(200,255,255,0.35)'; g.fillRect(0, y, 64, 3); }
+  return c;
+}

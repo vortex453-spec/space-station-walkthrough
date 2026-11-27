@@ -12,6 +12,7 @@ const T_CYL6 = new THREE.CylinderGeometry(1, 1, 1, 6, 1, false).toNonIndexed();
 const T_PLANE = new THREE.PlaneGeometry(1, 1).toNonIndexed();
 const T_TORUS = new THREE.TorusGeometry(1, 0.12, 6, 24).toNonIndexed();
 const T_TORUS_THIN = new THREE.TorusGeometry(1, 0.06, 5, 16).toNonIndexed();
+const T_CYL_OPEN = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).toNonIndexed();
 const T_SPHERE = new THREE.SphereGeometry(1, 10, 6).toNonIndexed();
 
 class Builder {
@@ -303,7 +304,7 @@ export function buildDeck(D, mats, screensCount) {
         if (!fc.win && r < 0.6) { lbox(f, 'metal', 0, 0.45, 0.6, 0.9, 0.1, 2.0, true); lbox(f, 'sheet', 0, 0.55, 0.65, 0.85, 0.12, 1.8); lbox(f, 'pillow', 0, 0.65, 0.1 + 0.2, 0.6, 0.1, 0.3); wallScreen(f, 0.9, 1.8, 0.6, 0.4); }
         else if (!fc.win) { lbox(f, 'sheet', 0, 1.0, 0.25, 2.2, 2.0, 0.5, true); }
       } else if (type === 'lift') {
-        if (!fc.win) { lbox(f, 'hazard', 0, 0.12, 0.03, S, 0.24, 0.06); }
+        if (!fc.win) { lbox(f, 'liftTrim', 0, 0.1, 0.03, S, 0.08, 0.06); lbox(f, 'liftTrim', 0, 2.75, 0.03, S, 0.06, 0.06); }
       } else if (type === 'bridge') {
         if (!fc.win) { consoleDesk(f, 0, 1.4); wallScreen(f, 0, 2.35, 2.0, 1.0); }
       }
@@ -341,10 +342,13 @@ export function buildDeck(D, mats, screensCount) {
         for (let m = 0; m < 3; m++) vcyl('mug', tx + (R() - 0.5) * 0.6, 0.78, 0.88, tz + (R() - 0.5) * len * 0.8, 0.04);
       }
     } else if (type === 'lift') {
-      vcyl('darkMetal', cx, 0, 0.06, cz, 1.3); vcyl('liftPad', cx, 0.06, 0.08, cz, 1.1);
-      torus('ledA', new V3(cx, 0.09, cz), new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2), 1.2, T_TORUS_THIN);
-      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; vcyl('metal', cx + Math.cos(a) * 1.35, 0, WH, cz + Math.sin(a) * 1.35, 0.07); addCollider(cx + Math.cos(a) * 1.35 - 0.1, cx + Math.cos(a) * 1.35 + 0.1, cz + Math.sin(a) * 1.35 - 0.1, cz + Math.sin(a) * 1.35 + 0.1); }
-      fixture(cx, 0.5, cz, 0xffc040, 4, 'glow');
+      vcyl('darkMetal', cx, 0, 0.06, cz, 1.3); vcyl('liftPad', cx, 0.06, 0.09, cz, 1.15);
+      torus('liftTrim', new V3(cx, 0.1, cz), new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2), 1.22, T_TORUS_THIN);
+      torus('liftTrim', new V3(cx, WH - 0.05, cz), new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2), 1.22, T_TORUS);
+      vcyl('liftBeam', cx, 0.1, WH - 0.05, cz, 1.12, false, T_CYL_OPEN);
+      vcyl('liftCore', cx, 0.1, WH - 0.05, cz, 0.35, false, T_CYL_OPEN);
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; vcyl('liftTrim', cx + Math.cos(a) * 1.35, 0, WH, cz + Math.sin(a) * 1.35, 0.06); }
+      fixture(cx, 1.6, cz, 0x30e8ff, 16, 'glow');
       room.liftCenter = new V3(cx, 0, cz);
       // deck sign on a wall
       for (const fc of faces) { if (fc.win) continue; const f = faceFrame(fc.tx, fc.ty, fc.d); B.tx = fc.tx; B.ty = fc.ty; lplane(f, 'deckSign' + D.deck, 0, 2.2, 0.02, 1.2, 0.6); break; }
@@ -454,6 +458,36 @@ export function buildDeck(D, mats, screensCount) {
     room.captainChair = new V3(cx, 0, chairZ);
   }
 
+  // ---------- wayfinding: shortest path to the nearest lift ----------
+  const ldist = new Int32Array(W * H).fill(-1), lwho = new Int8Array(W * H).fill(-1);
+  const bq = [];
+  for (const r of D.alive) if (r.type === 'lift') { const L = 'ABCD'.indexOf(r.name.slice(-1)); for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) { ldist[I(xx, yy)] = 0; lwho[I(xx, yy)] = L; bq.push(I(xx, yy)); } }
+  for (let qi = 0; qi < bq.length; qi++) {
+    const k = bq[qi], x = k % W, y = (k / W) | 0;
+    for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy; if (isOpen(nx, ny) && ldist[I(nx, ny)] < 0) { ldist[I(nx, ny)] = ldist[k] + 1; lwho[I(nx, ny)] = lwho[k]; bq.push(I(nx, ny)); } }
+  }
+  const waySigns = [];
+  for (const [tx, ty] of junctions) {
+    if (R() > 0.3) continue;
+    const k = I(tx, ty); if (ldist[k] <= 0) continue;
+    let step = -1;
+    for (let d = 0; d < 4; d++) { const nx = tx + DIRS[d][0], ny = ty + DIRS[d][1]; if (isOpen(nx, ny) && ldist[I(nx, ny)] === ldist[k] - 1) { step = d; break; } }
+    if (step < 0) continue;
+    for (let d = 0; d < 4; d++) {
+      if (isOpen(tx + DIRS[d][0], ty + DIRS[d][1])) continue;
+      const f = faceFrame(tx, ty, d);
+      const sd = new V3(DIRS[step][0], 0, DIRS[step][1]);
+      const dot = sd.dot(f.r); if (Math.abs(dot) < 0.5) continue;
+      B.tx = tx; B.ty = ty;
+      const letter = 'ABCD'[lwho[k]];
+      lbox(f, 'darkMetal', 0, 2.05, 0.03, 1.12, 0.46, 0.04);
+      lplane(f, 'way' + letter + (dot > 0 ? 'R' : 'L'), 0, 2.05, 0.055, 1.05, 0.4);
+      const p = local(f, 0, 2.05, 0.4); fixture(p.x, p.y, p.z, 0x30e8ff, 2.5, 'glow');
+      waySigns.push({ tx, ty, d, letter, dir: dot > 0 ? 'R' : 'L', dist: ldist[k] * S });
+      break;
+    }
+  }
+
   // ---------- doors ----------
   const doorList = [];
   for (const dr of D.doors) {
@@ -463,20 +497,40 @@ export function buildDeck(D, mats, screensCount) {
     const pas = dr.axis === 'x' ? new V3(1, 0, 0) : new V3(0, 0, 1);
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(lat, UP, pas));
     const OW = 1.6, OH = 2.5, TH = 0.4;
+    const liftRoom = dr.rooms.map((r) => D.rooms[r]).find((r) => r.type === 'lift');
+    const isLift = !!liftRoom;
     for (const s of [-1, 1]) {
       const p = c.clone().addScaledVector(lat, s * (OW / 2 + (S - OW) / 4));
-      M.compose(new V3(p.x, WH / 2, p.z), q, tmpS.set((S - OW) / 2, WH, TH)); B.geo('bulkhead', T_BOX, M);
+      M.compose(new V3(p.x, WH / 2, p.z), q, tmpS.set((S - OW) / 2, WH, TH)); B.geo(isLift ? 'liftBulk' : 'bulkhead', T_BOX, M);
       const hx = Math.abs(lat.x) * (S - OW) / 4 + Math.abs(pas.x) * TH / 2, hz = Math.abs(lat.z) * (S - OW) / 4 + Math.abs(pas.z) * TH / 2;
       addCollider(p.x - hx, p.x + hx, p.z - hz, p.z + hz);
-      // hazard trim on the jambs
-      const jp = c.clone().addScaledVector(lat, s * (OW / 2 + 0.04));
-      M.compose(new V3(jp.x, OH / 2, jp.z), q, tmpS.set(0.08, OH, TH + 0.04)); B.geo('hazardV', T_BOX, M);
+      const jp = c.clone().addScaledVector(lat, s * (OW / 2 + 0.03));
+      if (isLift) { M.compose(new V3(jp.x, OH / 2, jp.z), q, tmpS.set(0.1, OH, TH + 0.06)); B.geo('liftTrim', T_BOX, M); }
+      else { M.compose(new V3(jp.x, OH / 2, jp.z), q, tmpS.set(0.05, OH, TH + 0.02)); B.geo('hazardV', T_BOX, M); }
     }
-    M.compose(new V3(c.x, (WH + OH) / 2, c.z), q, tmpS.set(OW, WH - OH, TH)); B.geo('bulkhead', T_BOX, M);
-    M.compose(new V3(c.x, OH + 0.04, c.z), q, tmpS.set(OW + 0.16, 0.08, TH + 0.04)); B.geo('hazard', T_BOX, M);
-    // status light above the door both sides
-    for (const s of [-1, 1]) { const lp = c.clone().addScaledVector(pas, s * (TH / 2 + 0.02)); M.compose(new V3(lp.x, OH + 0.3, lp.z), q, tmpS.set(0.3, 0.08, 0.03)); B.geo('ledG', T_BOX, M); }
-    doorList.push({ ...dr, c, lat, pas, q, open: 0, target: 0, idx: doorList.length });
+    M.compose(new V3(c.x, (WH + OH) / 2, c.z), q, tmpS.set(OW, WH - OH, TH)); B.geo(isLift ? 'liftBulk' : 'bulkhead', T_BOX, M);
+    M.compose(new V3(c.x, OH + 0.04, c.z), q, tmpS.set(OW + 0.16, 0.08, TH + 0.06)); B.geo(isLift ? 'liftTrim' : 'hazard', T_BOX, M);
+    if (isLift) {
+      // which side is the corridor?
+      const rc = new V3((liftRoom.x + 1.5) * S, 0, (liftRoom.y + 1.5) * S);
+      const toRoom = Math.sign((rc.x - c.x) * pas.x + (rc.z - c.z) * pas.z) || 1;
+      const letter = liftRoom.name.slice(-1);
+      const outN = pas.clone().multiplyScalar(-toRoom); // facing the corridor
+      const fOut = { c: c.clone(), r: new V3().crossVectors(outN, UP).negate(), n: outN, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3().crossVectors(outN, UP).negate(), UP, outN)) };
+      B.tx = dr.x - Math.round(outN.x); B.ty = dr.y - Math.round(outN.z);
+      lplane(fOut, 'liftSign' + letter, 0, 2.97, TH / 2 + 0.02, 1.5, 0.75);
+      // side light strips framing the doorway on the corridor side
+      for (const sd of [-1, 1]) lbox(fOut, 'liftTrim', sd * 1.42, 1.5, TH / 2 + 0.03, 0.08, 2.9, 0.04);
+      const fp = c.clone().addScaledVector(outN, 1.4);
+      fixture(fp.x, 2.6, fp.z, 0x30e8ff, 9, 'glow');
+      const inN = outN.clone().negate();
+      const fIn = { c: c.clone(), r: new V3().crossVectors(inN, UP).negate(), n: inN, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3().crossVectors(inN, UP).negate(), UP, inN)) };
+      lplane(fIn, 'deckSign' + D.deck, 0, 2.97, TH / 2 + 0.02, 1.4, 0.7);
+      B.tx = dr.x; B.ty = dr.y;
+    } else {
+      for (const s of [-1, 1]) { const lp = c.clone().addScaledVector(pas, s * (TH / 2 + 0.02)); M.compose(new V3(lp.x, OH + 0.3, lp.z), q, tmpS.set(0.3, 0.08, 0.03)); B.geo('ledG', T_BOX, M); }
+    }
+    doorList.push({ ...dr, c, lat, pas, q, open: 0, target: 0, idx: doorList.length, isLift });
   }
 
   // ---------- build meshes ----------
@@ -514,22 +568,26 @@ export function buildDeck(D, mats, screensCount) {
   const beaconMesh = mkInst(new THREE.SphereGeometry(0.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mats.beacon, beaconInst, (it, m) => m.compose(it.p, new THREE.Quaternion(), tmpS.set(1, 1.3, 1)));
   for (const fx of fixtures) if (fx.inst) fx.inst.mesh = fx.inst.list === ceilInst ? ceilMesh : fx.inst.list === beaconInst ? beaconMesh : null;
   // doors (instanced panels)
-  let doorMesh = null;
-  if (doorList.length) {
-    doorMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.82, 2.5, 0.1), mats.get('door'), doorList.length * 2);
-    doorMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    group.add(doorMesh);
-  }
+  const doorMeshes = [];
+  const mkDoorMesh = (list, mat) => {
+    if (!list.length) return null;
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.82, 2.5, 0.1), mat, list.length * 2);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); list.forEach((dr, i) => { dr.mesh = m; dr.mi = i; });
+    group.add(m); doorMeshes.push(m); return m;
+  };
+  mkDoorMesh(doorList.filter((d) => !d.isLift), mats.get('door'));
+  mkDoorMesh(doorList.filter((d) => d.isLift), mats.get('liftDoor'));
+  const doorMesh = doorMeshes[0];
   for (const a of anim) group.add(a.m);
   const placeDoor = (dr) => {
     for (let s = 0; s < 2; s++) {
       const sg = s ? 1 : -1; const off = 0.41 + dr.open * 0.78;
       const p = dr.c.clone().addScaledVector(dr.lat, sg * off); p.y = 1.25;
-      M.compose(p, dr.q, tmpS.set(1, 1, 1)); doorMesh.setMatrixAt(dr.idx * 2 + s, M);
+      M.compose(p, dr.q, tmpS.set(1, 1, 1)); dr.mesh.setMatrixAt(dr.mi * 2 + s, M);
     }
   };
-  doorList.forEach(placeDoor); if (doorMesh) { doorMesh.instanceMatrix.needsUpdate = true; doorMesh.computeBoundingSphere(); }
+  doorList.forEach(placeDoor); for (const m of doorMeshes) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); }
 
-  return { D, group, chunkGroups, colliders, fixtures, doors: doorList, doorMesh, placeDoor, sparks, beeps, anim, ceilMesh, beaconMesh,
+  return { D, group, chunkGroups, colliders, fixtures, doors: doorList, doorMesh, doorMeshes, placeDoor, waySigns, ldist, lwho, sparks, beeps, anim, ceilMesh, beaconMesh,
     win, beacons: fixtures.filter((f) => f.mode === 'beacon'), explored: new Uint8Array(W * H) };
 }

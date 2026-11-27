@@ -36,7 +36,7 @@ function makeMats() {
   const cache = new Map();
   const L = (o) => new THREE.MeshLambertMaterial(o);
   const Bm = (o) => new THREE.MeshBasicMaterial(o);
-  const roomStripe = { computer: '#2f7fc4', quarters: '#b8742e', supply: '#c9a227', engineering: '#c4492f', mess: '#4f9a4a', medbay: '#d8d8d8', lift: '#d9a91c', bridge: '#3b5f9e' };
+  const roomStripe = { computer: '#2f7fc4', quarters: '#b8742e', supply: '#c9a227', engineering: '#c4492f', mess: '#4f9a4a', medbay: '#d8d8d8', lift: '#30e8ff', bridge: '#3b5f9e' };
   const defs = {
     floorGrate: () => L({ map: TX.tex(TX.floorGrate()) }),
     floorPlate: () => L({ map: TX.tex(TX.floorPlate()) }),
@@ -61,12 +61,12 @@ function makeMats() {
     lampWarm: () => Bm({ color: 0xffd08a }),
     holo: () => Bm({ color: 0x40c8ff, transparent: true, opacity: 0.8 }),
     reactor: () => Bm({ color: 0x60e8ff }),
-    liftPad: () => Bm({ color: 0x2a2f35 }),
+    liftPad: () => Bm({ map: TX.tex(TX.liftPad()), toneMapped: false }),
     rack: () => L({ map: TX.tex(TX.rack()), emissive: 0xffffff, emissiveMap: TX.tex(TX.rack()), emissiveIntensity: 0.6 }),
     locker: () => L({ map: TX.tex(TX.locker()) }),
     door: () => L({ map: TX.tex(TX.door()) }),
     hazard: () => L({ map: TX.tex(TX.hazardTex()) }),
-    hazardV: () => L({ color: 0xd9a91c }),
+    hazardV: () => L({ color: 0x9c7a26 }),
     mattress: () => L({ color: 0x8e9aa6 }), pillow: () => L({ color: 0xe6e2d8 }),
     blanket0: () => L({ color: 0x2c4f7c }), blanket1: () => L({ color: 0x7c2c2c }), blanket2: () => L({ color: 0x3e6b3a }),
     sheet: () => L({ color: 0xe9eef2 }),
@@ -75,6 +75,11 @@ function makeMats() {
     chair: () => L({ color: 0x2c3036 }), captainChair: () => L({ color: 0x5a1e1e }),
     shelf: () => L({ color: 0x5e646a }), cardboard: () => L({ color: 0x9b7a4e }),
     barrel: () => L({ map: TX.tex(TX.barrel()) }),
+    liftTrim: () => Bm({ color: 0x40f0ff, toneMapped: false }),
+    liftBulk: () => L({ color: 0x24505a }),
+    liftDoor: () => L({ map: TX.tex(TX.liftDoor()), emissive: 0x0a3a44 }),
+    liftBeam: () => Bm({ map: TX.tex(TX.beamTex()), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+    liftCore: () => Bm({ map: TX.tex(TX.beamTex()), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
   };
   const mats = {
     get(key) {
@@ -84,6 +89,8 @@ function makeMats() {
       else if (key.startsWith('wallCorr')) m = L({ map: TX.tex(TX.wallCorridor(+key.slice(8))) });
       else if (key.startsWith('wall_')) { const t = key.slice(5); const mp = TX.tex(TX.wallRoom(roomStripe[t] || '#777', t === 'bridge' ? '#7f8a96' : t === 'supply' ? '#9a9a90' : '#aeb1ad')); m = L(t === 'bridge' ? { map: mp, emissive: 0x6080a0, emissiveMap: mp, emissiveIntensity: 0.22 } : { map: mp }); }
       else if (key.startsWith('screenK')) m = Bm({ map: screens.items[+key.slice(7) % screens.items.length].t });
+      else if (key.startsWith('liftSign')) m = Bm({ map: TX.tex(TX.liftSign(key.slice(8))), toneMapped: false });
+      else if (key.startsWith('way')) m = Bm({ map: TX.tex(TX.waySign(key[3], key[4])), toneMapped: false });
       else if (key.startsWith('crate')) m = L({ map: TX.tex(TX.crate(+key.slice(5))) });
       else if (key.startsWith('poster')) m = Bm({ map: TX.tex(TX.poster(+key.slice(6))), color: 0xbbbbbb });
       else if (key.startsWith('photo')) m = L({ map: TX.tex(TX.photo(+key.slice(5))) });
@@ -127,7 +134,10 @@ function setDeck(i) {
 function spawn() {
   setDeck(1);
   const D = cur.D; const c = D.W / 2;
-  const q = D.alive.filter((r) => r.type === 'quarters' && r.doors.length).sort((a, b) => Math.hypot(a.x - c, a.y - c) - Math.hypot(b.x - c, b.y - c))[0];
+  // start in crew quarters a moderate walk (~10-22 tiles) from the nearest lift
+  const qs = D.alive.filter((r) => r.type === 'quarters' && r.doors.length);
+  const dl = (r) => cur.ldist[D.I(r.doors[0].x, r.doors[0].y)];
+  const q = qs.slice().sort((a, b) => Math.abs(dl(a) - 15) - Math.abs(dl(b) - 15))[0];
   const d = q.doors[0]; const dcx = (d.x + 0.5) * S, dcz = (d.y + 0.5) * S;
   const inx = Math.sign((q.x + q.w / 2) * S - dcx) * (d.axis === 'x' ? 1 : 0), inz = Math.sign((q.y + q.h / 2) * S - dcz) * (d.axis === 'z' ? 1 : 0);
   player.x = dcx + inx * 4.4; player.z = dcz + inz * 4.4; collide(player);
@@ -294,7 +304,9 @@ function updateHUD() {
   if (label !== lastLabel) { lastLabel = label; $('label').textContent = label; $('label').classList.remove('pulse'); void $('label').offsetWidth; $('label').classList.add('pulse'); }
   // lift prompt
   const lr = liftHere();
-  $('prompt').style.display = lr ? 'block' : 'none';
+  const near = !lr && liftNear();
+  $('prompt').style.display = lr || near ? 'block' : 'none';
+  if (near) $('prompt').textContent = 'LIFT — step onto the glowing pad';
   if (lr) {
     const up = player.deck < NUM_DECKS - 1, dn = player.deck > 0;
     $('prompt').textContent = `LIFT — ${up ? 'E / PgUp: up to Deck ' + (player.deck + 2) : ''}${up && dn ? '   ·   ' : ''}${dn ? 'Q / PgDn: down to Deck ' + player.deck : ''}`;
@@ -310,10 +322,18 @@ function drawMap() {
     mapG.fillStyle = g === ROOM ? typeCol[D.rooms[D.roomOf[k]].type] : g === DOOR ? '#e0c040' : '#5d6b78';
     mapG.fillRect(x * sc, y * sc, sc + 0.5, sc + 0.5);
   }
+  for (const r of D.alive) if (r.type === 'lift') {
+    const lx = (r.x + 1.5) * sc, ly = (r.y + 1.5) * sc;
+    mapG.fillStyle = 'rgba(48,232,255,0.25)'; mapG.fillRect(r.x * sc, r.y * sc, 3 * sc, 3 * sc);
+    mapG.strokeStyle = '#30e8ff'; mapG.lineWidth = 1.5; mapG.strokeRect(lx - 6, ly - 6, 12, 12);
+    mapG.fillStyle = '#7ff6ff'; mapG.font = 'bold 11px monospace'; mapG.textAlign = 'center'; mapG.textBaseline = 'middle'; mapG.fillText('L', lx, ly + 0.5);
+    mapG.textAlign = 'left'; mapG.textBaseline = 'alphabetic';
+  }
   const px = player.x / S * sc, pz = player.z / S * sc;
+  mapG.strokeStyle = 'rgba(255,80,80,0.6)'; mapG.lineWidth = 1; mapG.beginPath(); mapG.arc(px, pz, 8, 0, 7); mapG.stroke();
   mapG.save(); mapG.translate(px, pz); mapG.rotate(-player.yaw);
   mapG.fillStyle = '#ff4040'; mapG.beginPath(); mapG.moveTo(0, -6); mapG.lineTo(4, 4); mapG.lineTo(-4, 4); mapG.fill(); mapG.restore();
-  mapG.fillStyle = '#9fd4ff'; mapG.font = '11px monospace'; mapG.fillText(`DECK ${player.deck + 1} · explored`, 6, sz - 6);
+  mapG.fillStyle = '#9fd4ff'; mapG.font = '11px monospace'; mapG.fillText(`DECK ${player.deck + 1} · explored · L = lift`, 6, sz - 6);
 }
 function markExplored() {
   const D = cur.D; const tx = Math.floor(player.x / S), ty = Math.floor(player.z / S);
@@ -329,7 +349,11 @@ function liftHere() {
   const D = cur.D; const tx = Math.floor(player.x / S), ty = Math.floor(player.z / S);
   const r = D.roomOf[D.I(tx, ty)]; if (r < 0) return null; const rm = D.rooms[r];
   if (rm.type !== 'lift' || !rm.liftCenter) return null;
-  return Math.hypot(player.x - rm.liftCenter.x, player.z - rm.liftCenter.z) < 1.3 ? rm : null;
+  return Math.hypot(player.x - rm.liftCenter.x, player.z - rm.liftCenter.z) < 1.9 ? rm : null;
+}
+function liftNear() {
+  for (const r of cur.D.alive) if (r.type === 'lift' && r.liftCenter && Math.hypot(player.x - r.liftCenter.x, player.z - r.liftCenter.z) < 5.6) return r;
+  return null;
 }
 function tryLift(dir) {
   if (lifting || !liftHere()) return;
@@ -391,7 +415,7 @@ function update(dt) {
     if (tgt !== dr.target) { dr.target = tgt; if (started && d < 20) audio.whoosh({ x: dr.c.x, y: 1.5, z: dr.c.z }, tgt === 1); }
     if (dr.open !== dr.target) { dr.open = tgt ? Math.min(1, dr.open + dt * 2.6) : Math.max(0, dr.open - dt * 2.0); cur.placeDoor(dr); doorsMoved = true; }
   }
-  if (doorsMoved) cur.doorMesh.instanceMatrix.needsUpdate = true;
+  if (doorsMoved) for (const m of cur.doorMeshes) m.instanceMatrix.needsUpdate = true;
 
   // sparks + positional sounds
   for (const s of cur.sparks) {
@@ -417,6 +441,7 @@ function update(dt) {
     if (best && started) audio.chirp(best.pos);
   }
   for (const a of cur.anim) { if (a.axis === 'z') a.m.rotation.z += a.spin * dt; else a.m.rotation.y += a.spin * dt; }
+  { const bm = mats.get('liftBeam').map; bm.offset.y = (bm.offset.y - dt * 0.35) % 1; const cm = mats.get('liftCore').map; if (cm !== bm) cm.offset.y = (cm.offset.y - dt * 0.6) % 1; }
   updateLights(time, dt);
   screens.update(dt);
   space.update(dt);
@@ -471,6 +496,9 @@ window.game = {
   bridgeView() { const r = this.find('bridge', 2)[0]; setDeck(2); player.x = r.captainChair.x; player.z = r.captainChair.z - 1.3; player.yaw = 0; player.pitch = 0.05; player.lastTile = -1; },
   beaconView(n = 0) { const b = cur.beacons[n % cur.beacons.length]; const tx = Math.floor(b.pos.x / S), ty = Math.floor(b.pos.z / S); player.x = (tx + 0.5) * S; player.z = (ty + 0.5) * S; const dx = b.pos.x - player.x, dz = b.pos.z - player.z; player.x -= dx * 1.2; player.z -= dz * 1.2; collide(player); player.yaw = Math.atan2(-(b.pos.x - player.x), -(b.pos.z - player.z)); player.pitch = 0.25; player.lastTile = -1; return cur.beacons.length; },
   info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fixtures: cur.fixtures.length, doors: cur.doors.length, sparks: cur.sparks.length, beacons: cur.beacons.length, rooms: cur.D.alive.length, geoms: renderer.info.memory.geometries }; },
+  liftSignView(deck = player.deck, n = 0) { const W = getDeck(deck); setDeck(deck); const dr = W.doors.filter((d) => d.isLift)[n]; const r = cur.D.rooms[dr.rooms[0]]; const rc = { x: (r.x + 1.5) * S, z: (r.y + 1.5) * S }; const s = Math.sign((rc.x - dr.c.x) * dr.pas.x + (rc.z - dr.c.z) * dr.pas.z) || 1; player.x = dr.c.x - dr.pas.x * s * 7.5; player.z = dr.c.z - dr.pas.z * s * 7.5; collide(player); player.yaw = Math.atan2(-(dr.c.x - player.x), -(dr.c.z - player.z)); player.pitch = 0.08; player.lastTile = -1; return r.name; },
+  waySignView(deck = player.deck, n = 0) { const W = getDeck(deck); setDeck(deck); const w = W.waySigns[n % W.waySigns.length]; const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]]; const od = w.d ^ 1; player.x = (w.tx + 0.5) * S + DIRS[od][0] * 1.0; player.z = (w.ty + 0.5) * S + DIRS[od][1] * 1.0; collide(player); player.yaw = Math.atan2(-DIRS[w.d][0], -DIRS[w.d][1]); player.pitch = 0.12; player.lastTile = -1; return W.waySigns.length; },
+  pathToLift() { const D = cur.D; const k = D.I(Math.floor(player.x / S), Math.floor(player.z / S)); return { tiles: cur.ldist[k], meters: cur.ldist[k] * S, lift: 'ABCD'[cur.lwho[k]] }; },
   burstAll() { for (const s of cur.sparks) burst(s); },
 };
 if (params.has('autostart')) start(false);
