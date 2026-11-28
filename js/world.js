@@ -991,29 +991,28 @@ export function buildDeck(D, mats, screensCount) {
   mkDoorMesh(doorList.filter((d) => !d.isLift), mats.get('door'));
   mkDoorMesh(doorList.filter((d) => d.isLift), mats.get('liftDoor'));
   const doorMesh = doorMeshes[0];
-  // framed Adboard Racer posters (shared materials, no extra lights)
+  // Adboard Racer posters: cut-out paper, flush on a mid wall-panel face (no backing board)
   const adHits = [];
   const adPosters = [];
   {
-    const PW = 0.7, PH = 1.05, v = 1.58;
-    const frameGeo = new THREE.BoxGeometry(PW + 0.08, PH + 0.08, 0.03);
-    const trimGeo = new THREE.BoxGeometry(PW + 0.016, PH + 0.016, 0.01);
+    const aspect = 345 / 512;
+    const PANEL_W = 0.9, PANEL_Y0 = 1.68, PANEL_Y1 = 2.44; // stay under the thinner 2.55 m pipe on some walls
+    let PH = (PANEL_Y1 - PANEL_Y0) * 0.96, PW = PH * aspect;
+    if (PW > PANEL_W) { PW = PANEL_W; PH = PW / aspect; }
+    const v = (PANEL_Y0 + PANEL_Y1) / 2;
     const paperGeo = new THREE.PlaneGeometry(PW, PH);
     for (const site of adSites) {
       const f = faceFrame(site.tx, site.ty, site.d);
-      const gAd = new THREE.Group();
       const origin = local(f, 0, v, 0);
-      gAd.position.copy(origin);
-      gAd.quaternion.copy(f.q);
-      const frame = new THREE.Mesh(frameGeo, mats.get('adFrame')); frame.position.z = 0.016;
-      const trim = new THREE.Mesh(trimGeo, mats.get('adTrim')); trim.position.z = 0.032;
-      const paper = new THREE.Mesh(paperGeo, mats.get('adPoster')); paper.position.z = 0.038;
-      frame.userData.adboard = trim.userData.adboard = paper.userData.adboard = true;
-      gAd.add(frame, trim, paper);
-      specials.push(gAd);
-      adHits.push(frame, trim, paper);
+      const paper = new THREE.Mesh(paperGeo, mats.get('adPoster'));
+      paper.position.copy(origin);
+      paper.quaternion.copy(f.q);
+      paper.position.addScaledVector(f.n, 0.012); // a hair off the wall to avoid z-fighting
+      paper.userData.adboard = true;
+      specials.push(paper);
+      adHits.push(paper);
       const corr = String.fromCharCode(65 + Math.floor(site.tx / 10)) + '-' + (Math.floor(site.ty / 10) + 1);
-      adPosters.push({ x: origin.x, y: v, z: origin.z, nx: f.n.x, nz: f.n.z, tx: site.tx, ty: site.ty, d: site.d, corr });
+      adPosters.push({ x: paper.position.x, y: v, z: paper.position.z, nx: f.n.x, nz: f.n.z, tx: site.tx, ty: site.ty, d: site.d, corr });
     }
   }
 

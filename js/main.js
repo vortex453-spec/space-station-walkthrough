@@ -106,9 +106,7 @@ function makeMats() {
     table: () => L({ color: 0x6f665a }), mug: () => L({ color: 0xd04a2a }), book: () => L({ color: 0x2a5d9c }),
     plantPot: () => L({ color: 0x9c5b34 }), plant: () => L({ color: 0x2f8a3a }),
     chair: () => L({ color: 0x2c3036 }), captainChair: () => L({ color: 0x7a2a2e, emissive: 0x2a1014, emissiveIntensity: 0.18 }),
-    adPoster: () => Bm({ color: 0xffffff, toneMapped: false }),
-    adFrame: () => Bm({ color: 0x2a2c30, toneMapped: false }),
-    adTrim: () => Bm({ color: 0xffe6a0, toneMapped: false }),
+    adPoster: () => L({ color: 0xffffff, transparent: true, alphaTest: 0.3, depthWrite: true, emissive: 0xffffff, emissiveIntensity: 0.22 }),
     shelf: () => L({ color: 0x5e646a }), cardboard: () => L({ color: 0x9b7a4e }),
     barrel: () => L({ map: TX.tex(TX.barrel()) }),
     liftTrim: () => Bm({ color: 0x40f0ff, toneMapped: false }),
@@ -183,11 +181,12 @@ function makeMats() {
 const mats = makeMats();
 mats.mobile = mobile;
 const AD_URL = 'https://adboardracer.com/';
-new THREE.TextureLoader().load('assets/adboard-racer.jpg', (t) => {
+new THREE.TextureLoader().load('assets/adboard-racer.webp', (t) => {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   t.needsUpdate = true;
-  const m = mats.get('adPoster'); m.map = t; m.needsUpdate = true;
+  const m = mats.get('adPoster');
+  m.map = t; m.emissiveMap = t; m.needsUpdate = true;
 });
 
 // ---------- decks ----------
@@ -927,7 +926,7 @@ window.game = {
     const list = getDeck(deck).adPosters || [];
     const p = list[n % list.length]; if (!p) return null;
     setDeck(deck);
-    player.x = p.x + p.nx * 2.35; player.z = p.z + p.nz * 2.35; player.pitch = 0.08;
+    player.x = p.x + p.nx * 2.35; player.z = p.z + p.nz * 2.35; player.pitch = Math.atan2((p.y || 2.19) - 1.7, 2.35);
     collide(player);
     player.yaw = Math.atan2(-((p.x) - player.x), -((p.z) - player.z));
     player.lastTile = -1;
