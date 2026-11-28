@@ -302,7 +302,7 @@ export function buildDeck(D, mats, screensCount) {
       if ((tx + ty) % 2) continue; B.tx = tx; B.ty = ty;
       if (type === 'bridge' && ty === y) continue;
       if (type === 'dock' && ty === y + h - 1) continue;
-      ceilLight((tx + 0.5) * S, (ty + 0.5) * S, true, lc, type === 'bridge' || type === 'dock' ? 10 : type === 'reactor' ? 7 : 8, type !== 'lift' && type !== 'reactor', thR - 0.18);
+      ceilLight((tx + 0.5) * S, (ty + 0.5) * S, true, lc, type === 'bridge' ? 13 : type === 'dock' ? 16 : type === 'reactor' ? 7 : 8, type !== 'lift' && type !== 'reactor', thR - 0.18);
     }
     for (const fc of faces) {
       B.tx = fc.tx; B.ty = fc.ty;
@@ -464,58 +464,122 @@ export function buildDeck(D, mats, screensCount) {
     for (let i = 0; i < n; i++) { const a = i * 2.3; const bx = p.x + Math.cos(a) * 0.38 * (i > 0), bz = p.z + Math.sin(a) * 0.38 * (i > 0); vcyl('barrel', bx, 0, 0.95, bz, 0.3); vcyl('darkMetal', bx, 0.95, 0.97, bz, 0.27); }
     addCollider(p.x - 0.75, p.x + 0.75, p.z - 0.75, p.z + 0.75);
   }
+  function helmDesk(f, u, width) {
+    lbox(f, 'darkMetal', u, 0.44, 0.52, width, 0.88, 0.9, true);
+    lbox(f, 'metal', u, 0.9, 0.62, width + 0.12, 0.05, 1.02);
+    lbox(f, 'coveLight', u, 0.94, 1.02, width + 0.16, 0.03, 0.06);
+    lbox(f, 'keys', u, 0.94, 0.74, width * 0.74, 0.02, 0.3);
+    const k = Math.floor(R() * screensCount);
+    lbox(f, 'darkMetal', u, 1.42, 0.3, width * 1.05, 1.05, 0.08, false, -0.16);
+    lplane(f, 'screenK' + k, u, 1.42, 0.36, width * 0.96, 0.95, -0.16);
+    beeps.push(local(f, u, 1.35, 0.55));
+    const fB = { c: f.c, r: f.r.clone().negate(), n: f.n.clone().negate(), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.r.clone().negate(), UP, f.n.clone().negate())) };
+    lbox(fB, 'darkMetal', u, 1.48, 0.18, width * 1.0, 0.9, 0.07, false, -0.18);
+    lplane(fB, 'screenK' + ((k + 2) % screensCount), u, 1.48, 0.23, width * 0.92, 0.8, -0.18);
+    lbox(fB, 'coveLight', u, 0.94, 1.0, width + 0.1, 0.03, 0.05);
+  }
+
+  function buildCaptainChair(cx, cz) {
+    const g = new THREE.Group(); g.position.set(cx, 0, cz);
+    const leather = mats.get('captainChair'), dark = mats.get('darkMetal'), metal = mats.get('metal'), glow = mats.get('coveLight'), keys = mats.get('keys');
+    const add = (mesh, x, y, z, rx = 0, ry = 0, rz = 0) => { mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); g.add(mesh); return mesh; };
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.14, 16), dark), 0, 0.22, 0);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.48, 12), metal), 0, 0.5, 0);
+    const seat = add(new THREE.Mesh(new THREE.SphereGeometry(0.52, 18, 12), leather), 0, 0.8, 0.04);
+    seat.scale.set(1.4, 0.32, 1.25);
+    const shell = add(new THREE.Mesh(new THREE.SphereGeometry(0.85, 24, 16, Math.PI * 0.2, Math.PI * 0.6, Math.PI * 0.32, Math.PI * 0.5), leather), 0, 1.05, 0.08);
+    shell.rotation.y = Math.PI;
+    for (let i = 0; i < 5; i++) {
+      const t = i / 4;
+      const y = 0.95 + t * 0.9;
+      const z = 0.32 + Math.sin(t * Math.PI) * 0.1;
+      const bw = 0.55 + Math.sin(t * Math.PI) * 0.35;
+      add(new THREE.Mesh(new THREE.BoxGeometry(bw, 0.2, 0.16), leather), 0, y, z, -0.45 + t * 0.25, 0, 0);
+    }
+    const head = add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), leather), 0, 1.92, 0.42);
+    head.scale.set(1.6, 0.7, 0.55);
+    for (const s of [-1, 1]) {
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.8), leather), s * 0.62, 0.98, 0.0);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.22), leather), s * 0.62, 1.08, 0.28);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.36), dark), s * 0.62, 1.06, -0.2);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.28), keys), s * 0.62, 1.09, -0.2);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.018, 0.04), glow), s * 0.55, 1.1, -0.02);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.018, 0.04), glow), s * 0.69, 1.1, -0.02);
+    }
+    specials.push(g);
+    addCollider(cx - 0.8, cx + 0.8, cz - 0.6, cz + 0.75);
+  }
+
   function buildBridge(room) {
     const { x, y, w, h } = room; const cx = (x + w / 2) * S;
     const z0 = y * S, z1 = (y + h) * S, th = roomH('bridge');
-    const chairZ = z0 + (z1 - z0) * 0.62;
-    const holoZ = z0 + (z1 - z0) * 0.42;
-    const helmZ = z0 + 4.2;
+    const chairZ = z0 + (z1 - z0) * 0.7;
+    const holoZ = z0 + (z1 - z0) * 0.46;
+    const helmZ = z0 + 3.6;
     B.tx = Math.floor(cx / S); B.ty = Math.floor(chairZ / S);
-    for (let tx = x; tx < x + w; tx++) box('liftTrim', (tx + 0.5) * S, 0.03, z0 + 0.2, S * 0.9, 0.02, 0.08);
-    vcyl('darkMetal', cx, 0, 0.38, chairZ, 3.1); vcyl('liftPad', cx, 0.38, 0.4, chairZ, 3.0);
-    torus('liftTrim', new V3(cx, 0.42, chairZ), new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2), 3.0, T_TORUS);
-    vcyl('metal', cx, 0.4, 0.72, chairZ, 0.16);
-    box('captainChair', cx, 0.88, chairZ, 1.15, 0.16, 1.05);
-    box('captainChair', cx, 1.7, chairZ + 0.48, 1.15, 1.5, 0.16);
-    box('captainChair', cx, 2.55, chairZ + 0.42, 0.7, 0.35, 0.14);
-    box('liftTrim', cx, 0.97, chairZ, 1.2, 0.03, 1.1);
-    for (const s of [-1, 1]) {
-      box('captainChair', cx + s * 0.62, 1.15, chairZ, 0.14, 0.12, 0.9);
-      box('screenK' + (s > 0 ? 3 : 2), cx + s * 0.62, 1.22, chairZ - 0.2, 0.12, 0.02, 0.38);
+    // subtle window-edge floor glow (not a blown-out disc)
+    for (let tx = x; tx < x + w; tx++) box('coveLight', (tx + 0.5) * S, 0.03, z0 + 0.22, S * 0.85, 0.02, 0.07);
+    // low dais with a quiet ring
+    vcyl('darkMetal', cx, 0, 0.2, chairZ, 2.55);
+    vcyl('bridgeDais', cx, 0.2, 0.24, chairZ, 2.45);
+    torus('daisRing', new V3(cx, 0.26, chairZ), new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2), 2.45, T_TORUS_THIN);
+    buildCaptainChair(cx, chairZ);
+    fixture(cx, 2.1, chairZ, 0xa0e8ff, 6, 'glow');
+    // ceiling + wall coves
+    for (let tx = x; tx < x + w; tx++) {
+      box('coveWarm', (tx + 0.5) * S, th - 0.1, z0 + 0.35, S * 0.92, 0.05, 0.14);
+      box('coveWarm', (tx + 0.5) * S, th - 0.1, z1 - 0.35, S * 0.92, 0.05, 0.14);
     }
-    addCollider(cx - 0.8, cx + 0.8, chairZ - 0.65, chairZ + 0.7);
-    fixture(cx, 2.4, chairZ, 0x70e8ff, 8, 'glow');
+    for (let ty = y; ty < y + h; ty++) {
+      box('coveWarm', x * S + 0.35, th - 0.1, (ty + 0.5) * S, 0.14, 0.05, S * 0.92);
+      box('coveWarm', (x + w) * S - 0.35, th - 0.1, (ty + 0.5) * S, 0.14, 0.05, S * 0.92);
+      if (ty === y) continue; // keep the window wall clean
+      box('coveLight', x * S + 0.08, 2.35, (ty + 0.5) * S, 0.04, 0.08, S * 0.85);
+      box('coveLight', (x + w) * S - 0.08, 2.35, (ty + 0.5) * S, 0.04, 0.08, S * 0.85);
+      box('coveLight', x * S + 0.08, 4.15, (ty + 0.5) * S, 0.04, 0.08, S * 0.85);
+      box('coveLight', (x + w) * S - 0.08, 4.15, (ty + 0.5) * S, 0.04, 0.08, S * 0.85);
+    }
+    box('coveLight', cx, 2.35, z1 - 0.08, (w * S) * 0.85, 0.08, 0.04);
+    box('coveLight', cx, 4.15, z1 - 0.08, (w * S) * 0.85, 0.08, 0.04);
+    // curved helm ring, facing the window
     for (let i = -3; i <= 3; i++) {
-      const ang = i * 0.28; const rad = 6.4;
-      const hx = cx + Math.sin(ang) * rad, hz = helmZ + (1 - Math.cos(ang)) * 2.2;
+      const ang = i * 0.26; const rad = 6.6;
+      const hx = cx + Math.sin(ang) * rad, hz = helmZ + (1 - Math.cos(ang)) * 2.0;
       const f = frameAt(hx, hz, 3);
       f.q = new THREE.Quaternion().setFromAxisAngle(UP, ang);
       f.r = new V3(Math.cos(ang), 0, Math.sin(ang));
       f.n = new V3(-Math.sin(ang), 0, -Math.cos(ang));
       B.tx = Math.floor(hx / S); B.ty = Math.floor(hz / S);
-      consoleDesk(f, 0, 1.7);
-      if (Math.abs(i) < 3) chairAt(hx + Math.sin(ang) * 0.9, hz + Math.cos(ang) * 0.9, 0, f);
+      helmDesk(f, 0, 1.85);
+      if (Math.abs(i) < 3) chairAt(hx + Math.sin(ang) * 0.95, hz + Math.cos(ang) * 0.95, 0, f);
     }
+    // inner glow ring around the holomap
     B.ty = Math.floor(holoZ / S);
-    vcyl('darkMetal', cx, 0, 0.9, holoZ, 1.6, true); vcyl('holo', cx, 0.9, 0.98, holoZ, 1.5);
-    torus('liftTrim', new V3(cx, 0.99, holoZ), new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2), 1.55, T_TORUS_THIN);
-    const planet = new THREE.Mesh(new THREE.SphereGeometry(0.7, 24, 16), mats.holoWire);
-    planet.position.set(cx, 2.05, holoZ); anim.push({ m: planet, spin: 0.25 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.015, 6, 48), mats.holoWire);
-    ring.position.set(cx, 2.05, holoZ); ring.rotation.x = 1.15; anim.push({ m: ring, spin: -0.18, axis: 'z' });
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.01, 4, 48), mats.holoWire);
-    ring2.position.set(cx, 2.05, holoZ); ring2.rotation.x = 0.4; anim.push({ m: ring2, spin: 0.12 });
-    fixture(cx, 2.0, holoZ, 0x40c8ff, 10, 'glow');
+    const qX = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2);
+    vcyl('darkMetal', cx, 0, 0.82, holoZ, 1.85, true);
+    vcyl('holo', cx, 0.82, 0.96, holoZ, 1.75);
+    vcyl('holoGlow', cx, 0.96, 1.02, holoZ, 1.65);
+    torus('coveLight', new V3(cx, 1.0, holoZ), qX, 1.78, T_TORUS_THIN);
+    const vol = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.4, 24, 1, true), mats.get('holoVol'));
+    vol.position.set(cx, 2.15, holoZ); specials.push(vol);
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(0.85, 28, 18), mats.holoWire);
+    planet.position.set(cx, 2.15, holoZ); anim.push({ m: planet, spin: 0.25 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.018, 6, 48), mats.holoWire);
+    ring.position.set(cx, 2.15, holoZ); ring.rotation.x = 1.15; anim.push({ m: ring, spin: -0.18, axis: 'z' });
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.012, 4, 48), mats.holoWire);
+    ring2.position.set(cx, 2.15, holoZ); ring2.rotation.x = 0.4; anim.push({ m: ring2, spin: 0.12 });
+    fixture(cx, 2.1, holoZ, 0x70e8ff, 14, 'glow');
+    // side crew stations
     for (const s of [-1, 1]) {
-      const sx = cx + s * (w * S * 0.32);
-      for (const zz of [chairZ - 2.4, chairZ + 2.0]) {
+      const sx = cx + s * (w * S * 0.34);
+      for (const zz of [holoZ + 0.2, chairZ + 1.6]) {
         const f = frameAt(sx, zz, s < 0 ? 0 : 1);
         B.tx = Math.floor(sx / S); B.ty = Math.floor(zz / S);
-        consoleDesk(f, 0, 2.0);
-        chairAt(sx - s * 1.1, zz, -s);
+        helmDesk(f, 0, 2.05);
+        chairAt(sx - s * 1.15, zz, -s);
       }
     }
-    fixture(cx, 1.4, helmZ, 0x9fd8ff, 7, 'glow');
+    fixture(cx, 1.6, helmZ, 0xc8f0ff, 8, 'glow');
     room.captainChair = new V3(cx, 0.4, chairZ);
     room.holoCenter = new V3(cx, 0, holoZ);
   }
@@ -570,46 +634,75 @@ export function buildDeck(D, mats, screensCount) {
 
   function buildFighter(cx, cz) {
     const g = new THREE.Group(); g.position.set(cx, 0, cz);
-    const hull = mats.get('fighterHull'), dark = mats.get('darkMetal'), glow = mats.get('engineGlow'), can = mats.get('canopy');
+    const hull = mats.get('fighterHull'), acc = mats.get('fighterAccent'), dark = mats.get('darkMetal');
+    const glow = mats.get('engineGlow'), can = mats.get('canopy'), strutL = mats.get('strutLight');
     const add = (mesh, x, y, z, rx = 0, ry = 0, rz = 0) => { mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); g.add(mesh); return mesh; };
-    add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.68, 7.0, 10), hull), 0, 1.25, 0.1, Math.PI / 2);
-    add(new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.05, 10), hull), 0, 1.25, 4.45, Math.PI / 2);
-    add(new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8, 0, Math.PI * 2, 0, 1.9), can), 0, 1.72, 1.45).scale.set(0.78, 0.68, 1.15);
+    // fuselage + distinct pointed nose
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.7, 6.6, 12), hull), 0, 1.28, 0.1, Math.PI / 2);
+    add(new THREE.Mesh(new THREE.ConeGeometry(0.38, 2.4, 12), hull), 0, 1.28, 4.25, Math.PI / 2);
+    add(new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.5, 8), acc), 0, 1.28, 5.55, Math.PI / 2);
+    // canopy glass + frame
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.58, 14, 10, 0, Math.PI * 2, 0, 1.85), can), 0, 1.8, 1.35).scale.set(0.8, 0.7, 1.2);
+    add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.03, 8, 20), acc), 0, 1.78, 1.15, 0.4, 0, 0).scale.set(0.85, 0.7, 1);
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 1.15), acc), 0, 1.95, 1.35);
+    // wings, hardpoints, weapons pods
     for (const s of [-1, 1]) {
-      add(new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.08, 1.65), hull), s * 2.35, 1.14, -0.35, 0, s * 0.34, s * -0.07);
-      add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.5, 0.85), dark), s * 4.45, 1.2, -1.05);
+      add(new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.09, 1.8), hull), s * 2.45, 1.16, -0.25, 0, s * 0.3, s * -0.06);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.95), acc), s * 4.6, 1.22, -0.95);
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.55), acc), s * 3.15, 1.05, 0.55, 0, s * 0.2, 0);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.35, 8), acc), s * 3.15, 0.82, 0.35, Math.PI / 2);
+      add(new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.35, 8), dark), s * 3.15, 0.82, 1.12, Math.PI / 2);
     }
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.35, 1.25), hull), 0, 2.15, -2.75);
-    for (const s of [-0.48, 0.48]) {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 1.45, 10), dark), s, 1.15, -3.55, Math.PI / 2);
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.22, 10), glow), s, 1.15, -4.28, Math.PI / 2);
+    // tail fins
+    add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.55, 1.35), hull), 0, 2.25, -2.85);
+    for (const s of [-1, 1]) add(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.07, 0.7), hull), s * 0.7, 1.55, -3.05, 0, 0, s * -0.35);
+    // engines + glowing nozzles
+    for (const s of [-0.5, 0.5]) {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 1.7, 12), acc), s, 1.18, -3.65, Math.PI / 2);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.18, 12), glow), s, 1.18, -4.48, Math.PI / 2);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.06, 0.35, 10, 1, true), glow), s, 1.18, -4.7, Math.PI / 2);
     }
-    for (const [sx, sz] of [[-0.75, 1.65], [0.75, 1.65], [0, -2.55]]) {
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.15, 6), dark), sx, 0.55, sz);
-      add(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 8), dark), sx, 0.04, sz);
+    // landing struts with lights
+    for (const [sx, sz] of [[-0.8, 1.7], [0.8, 1.7], [0, -2.6]]) {
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6), acc), sx, 0.58, sz);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.07, 8), dark), sx, 0.05, sz);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), strutL), sx, 0.1, sz + 0.16);
     }
     specials.push(g);
-    addCollider(cx - 0.95, cx + 0.95, cz - 4.3, cz + 5.1);
-    addCollider(cx - 4.7, cx + 4.7, cz - 1.7, cz + 0.9);
+    addCollider(cx - 0.95, cx + 0.95, cz - 4.4, cz + 5.3);
+    addCollider(cx - 4.85, cx + 4.85, cz - 1.8, cz + 1.0);
     return g;
   }
 
   function buildDock(room) {
     const { x, y, w, h } = room; const cx = (x + w / 2) * S, cz = (y + h / 2) * S;
-    const z0 = y * S, z1 = (y + h) * S;
+    const z0 = y * S, z1 = (y + h) * S, th = roomH('dock');
     B.tx = Math.floor(cx / S); B.ty = Math.floor(cz / S);
     box('hangarPad', cx, 0.02, cz + 0.6, 8.5, 0.03, 14);
     for (const s of [-4.0, 4.0]) box('guide', cx + s, 0.04, cz + 0.6, 0.1, 0.03, 14);
     for (let i = 0; i < 8; i++) box('guide', cx, 0.04, z0 + 2.2 + i * 2.4, 0.16, 0.04, 0.7);
     for (const s of [-2.2, 0, 2.2]) box('guide', cx + s, 0.05, z1 - 2.0, 0.8, 0.03, 0.18);
+    // hangar flood bars
+    for (const [fx, fz] of [[-5.5, -4], [5.5, -4], [-5.5, 4], [5.5, 4], [0, -1], [0, 5]]) {
+      box('darkMetal', cx + fx, th - 0.28, cz + fz, 2.2, 0.1, 0.45);
+      box('flood', cx + fx, th - 0.36, cz + fz, 2.0, 0.06, 0.32);
+    }
+    fixture(cx - 5.5, th - 1.2, cz, 0xe8f4ff, 16, 'glow');
+    fixture(cx + 5.5, th - 1.2, cz, 0xe8f4ff, 16, 'glow');
+    fixture(cx, th - 1.4, cz + 0.4, 0xf0f8ff, 12, 'glow');
+    // lights just above the bay door so the force field reads
+    for (const s of [-6, 0, 6]) box('coveWarm', cx + s, 5.55, z1 - 0.2, 3.2, 0.08, 0.12);
     buildFighter(cx, cz + 0.4);
+    const spot = new THREE.SpotLight(0xf2f8ff, 22, 32, 0.5, 0.45, 1.4);
+    spot.position.set(cx, th - 0.5, cz - 2);
+    spot.target.position.set(cx, 1.1, cz + 0.4);
+    specials.push(spot, spot.target);
     for (const s of [-1, 1]) {
       crateStack(new V3(cx + s * (w * S * 0.38), 0, cz - 4));
       barrels(new V3(cx + s * (w * S * 0.36), 0, cz + 5.5));
       cyl('pipeDark', new V3(cx + s * (w * S * 0.4), 0.15, z0 + 1), new V3(cx + s * (w * S * 0.4), 0.15, z1 - 1), 0.1);
     }
     lplane(frameAt(cx, z0 + 0.2, 2), 'dockSign', 0, 4.6, 0.04, 4.4, 0.9);
-    fixture(cx, 2.2, cz, 0xa8d8ff, 6, 'glow');
     room.fighterCenter = new V3(cx, 0, cz + 0.4);
     docks.push(room.fighterCenter);
   }
@@ -650,18 +743,21 @@ export function buildDeck(D, mats, screensCount) {
       const gp = new V3(px, 1.2, pz).addScaledVector(fwd, 0.28);
       M.compose(gp, qf, tmpS.set(0.72, 1.95, 0.05)); B.geo('frost', T_BOX, M);
       const bp = new V3(px, 0, pz).addScaledVector(fwd, 0.02);
-      M.compose(new V3(bp.x, 1.5, bp.z), qf, tmpS.set(0.24, 0.72, 0.16)); B.geo('sleeper', T_BOX, M);
-      M.compose(new V3(bp.x, 1.88, bp.z), qf, tmpS.set(0.14, 0.14, 0.14)); B.geo('sleeper', T_SPHERE, M);
-      M.compose(new V3(bp.x, 0.85, bp.z), qf, tmpS.set(0.13, 0.55, 0.13)); B.geo('sleeper', T_BOX, M);
+      M.compose(new V3(bp.x, 1.5, bp.z), qf, tmpS.set(0.26, 0.78, 0.18)); B.geo('sleeper', T_BOX, M);
+      M.compose(new V3(bp.x, 1.9, bp.z), qf, tmpS.set(0.16, 0.16, 0.16)); B.geo('sleeper', T_SPHERE, M);
+      M.compose(new V3(bp.x, 0.85, bp.z), qf, tmpS.set(0.14, 0.58, 0.14)); B.geo('sleeper', T_BOX, M);
+      const glowP = new V3(px, 1.2, pz).addScaledVector(fwd, -0.02);
+      M.compose(glowP, qf, tmpS.set(0.4, 1.7, 0.28)); B.geo('podGlow', T_CYL_OPEN, M);
       const mp = new V3(px, 2.35, pz).addScaledVector(fwd, 0.15);
       M.compose(mp, q, tmpS.set(0.45, 0.28, 0.06)); B.geo('darkMetal', T_BOX, M);
       lplane({ c: new V3(px, 0, pz), r: new V3(Math.cos(yaw), 0, -Math.sin(yaw)), n: fwd, q }, 'vitals', 0, 2.35, 0.2, 0.4, 0.22);
       addCollider(px - 0.55, px + 0.55, pz - 0.55, pz + 0.55);
     }
-    if (!mats.mobile) box('mist', cx, 0.07, cz, w * S * 0.9, 0.04, h * S * 0.9);
+    box('mist', cx, 0.08, cz, w * S * 0.92, 0.06, h * S * 0.92);
+    if (!mats.mobile) box('mist', cx, 0.22, cz, w * S * 0.8, 0.05, h * S * 0.8);
     const f = frameAt(cx, y * S + 0.2, 2);
     lplane(f, 'cryoSign', 0, 2.45, 0.04, 3.4, 0.85);
-    fixture(cx, 1.4, cz, 0x70c8ff, 4, 'glow');
+    fixture(cx, 1.4, cz, 0x80e0ff, 6, 'glow');
     room.cryoCenter = new V3(cx, 1.2, cz);
     cryos.push(room.cryoCenter);
   }

@@ -52,6 +52,9 @@ scene.fog = new THREE.Fog(0x040507, mobile ? 4 : 5, mobile ? 30 : 46);
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, mobile ? 42 : 70);
 camera.rotation.order = 'YXZ';
 scene.add(new THREE.HemisphereLight(0x8a98a8, 0x141414, 0.55));
+const roomFill = new THREE.AmbientLight(0x8eb4d0, 0);
+scene.add(roomFill);
+const FOG_NEAR = mobile ? 4 : 5, FOG_FAR = mobile ? 30 : 46;
 const POOL = mobile ? 4 : 8;
 const CULL_DIST = mobile ? 36 : 62;
 const LIGHT_RANGE = mobile ? 140 : 260;
@@ -102,7 +105,7 @@ function makeMats() {
     sheet: () => L({ color: 0xe9eef2 }),
     table: () => L({ color: 0x6f665a }), mug: () => L({ color: 0xd04a2a }), book: () => L({ color: 0x2a5d9c }),
     plantPot: () => L({ color: 0x9c5b34 }), plant: () => L({ color: 0x2f8a3a }),
-    chair: () => L({ color: 0x2c3036 }), captainChair: () => L({ color: 0x5a1e1e }),
+    chair: () => L({ color: 0x2c3036 }), captainChair: () => L({ color: 0x7a2a2e, emissive: 0x2a1014, emissiveIntensity: 0.18 }),
     shelf: () => L({ color: 0x5e646a }), cardboard: () => L({ color: 0x9b7a4e }),
     barrel: () => L({ map: TX.tex(TX.barrel()) }),
     liftTrim: () => Bm({ color: 0x40f0ff, toneMapped: false }),
@@ -110,9 +113,9 @@ function makeMats() {
     liftDoor: () => L({ map: TX.tex(TX.liftDoor()), emissive: 0x0a3a44 }),
     liftBeam: () => Bm({ map: TX.tex(TX.beamTex()), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
     liftCore: () => Bm({ map: TX.tex(TX.beamTex()), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
-    ceilHangar: () => L({ map: TX.tex(TX.ceilingGrate()), color: 0x8899aa }),
-    ceilBridge: () => L({ map: TX.tex(TX.ceilingGrate()), color: 0x9aa8b8, emissive: 0x203040, emissiveIntensity: 0.15 }),
-    force: () => { const t = TX.tex(TX.forceTex()); t.wrapS = t.wrapT = THREE.RepeatWrapping; return Bm({ map: t, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); },
+    ceilHangar: () => L({ map: TX.tex(TX.ceilingGrate()), color: 0xb0c0d0, emissive: 0x304050, emissiveIntensity: 0.22 }),
+    ceilBridge: () => L({ map: TX.tex(TX.ceilingGrate()), color: 0xc0d0e0, emissive: 0x406080, emissiveIntensity: 0.32 }),
+    force: () => { const t = TX.tex(TX.forceTex()); t.wrapS = t.wrapT = THREE.RepeatWrapping; return Bm({ map: t, color: 0xd0ffff, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); },
     frost: () => Bm({ map: TX.tex(TX.frostTex()), transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, color: 0xd8f4ff, toneMapped: false }),
     vitals: () => Bm({ map: TX.tex(TX.vitalsTex()), toneMapped: false }),
     cryoSign: () => Bm({ map: TX.tex(TX.cryoSign()), toneMapped: false }),
@@ -123,13 +126,23 @@ function makeMats() {
     reactorGlow: () => Bm({ color: 0xb8ffff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
     reactorPulse: () => Bm({ color: 0xe8ffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
     reactorBase: () => L({ color: 0x1a2a30, emissive: 0x103038, emissiveIntensity: 0.5 }),
-    hangarPad: () => L({ color: 0x3a4248, emissive: 0x152028, emissiveIntensity: 0.2 }),
-    fighterHull: () => L({ color: 0x8a96a2, emissive: 0x1a2830, emissiveIntensity: 0.15 }),
-    canopy: () => Bm({ color: 0x40c8ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }),
-    engineGlow: () => Bm({ color: 0x66f0ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
-    mist: () => Bm({ color: 0xb8d8f0, transparent: true, opacity: 0.18, depthWrite: false }),
-    sleeper: () => L({ color: 0x7a8490, emissive: 0x1a2430, emissiveIntensity: 0.2 }),
-    cryoShell: () => L({ color: 0x3a4a58, emissive: 0x163044, emissiveIntensity: 0.45 }),
+    hangarPad: () => L({ color: 0x6a7580, emissive: 0x2a3848, emissiveIntensity: 0.35 }),
+    fighterHull: () => { const t = TX.tex(TX.fighterHull(), 3); t.anisotropy = 4; return L({ map: t, color: 0xe8eef4, emissive: 0x2a3844, emissiveMap: t, emissiveIntensity: 0.22 }); },
+    fighterAccent: () => L({ color: 0x3a4650, emissive: 0x102028, emissiveIntensity: 0.15 }),
+    canopy: () => Bm({ color: 0x7ae0ff, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+    engineGlow: () => Bm({ color: 0x9cffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    mist: () => Bm({ color: 0xb8e0ff, transparent: true, opacity: 0.28, depthWrite: false }),
+    sleeper: () => L({ color: 0xc0c8d2, emissive: 0x5080a8, emissiveIntensity: 0.5 }),
+    cryoShell: () => L({ color: 0x3a4a58, emissive: 0x1a4060, emissiveIntensity: 0.55 }),
+    coveLight: () => Bm({ color: 0x6ec4dc, toneMapped: false }),
+    daisRing: () => Bm({ color: 0x2a5870, toneMapped: false }),
+    coveWarm: () => Bm({ color: 0xb8d0e4, toneMapped: false }),
+    bridgeDais: () => { const t = TX.tex(TX.floorPlate()); return L({ map: t, color: 0x6a7888, emissive: 0x1a3040, emissiveMap: t, emissiveIntensity: 0.2 }); },
+    holoVol: () => Bm({ color: 0x50d8ff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+    holoGlow: () => Bm({ color: 0xa0f0ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    podGlow: () => Bm({ color: 0x50e0ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+    flood: () => Bm({ color: 0xf2f8ff, toneMapped: false }),
+    strutLight: () => Bm({ color: 0x80f0ff, toneMapped: false }),
   };
   const mats = {
     get(key) {
@@ -141,8 +154,9 @@ function makeMats() {
         const t = key.slice(5);
         const base = t === 'bridge' ? '#7f8a96' : t === 'supply' ? '#9a9a90' : t === 'dock' ? '#6a7580' : t === 'reactor' ? '#4a555c' : t === 'cryo' ? '#8a9aaa' : '#aeb1ad';
         const mp = TX.tex(TX.wallRoom(roomStripe[t] || '#777', base));
-        const em = t === 'bridge' ? 0.22 : t === 'reactor' ? 0.18 : t === 'cryo' ? 0.12 : t === 'dock' ? 0.1 : 0;
-        m = em ? L({ map: mp, emissive: t === 'reactor' ? 0x206070 : 0x6080a0, emissiveMap: mp, emissiveIntensity: em }) : L({ map: mp });
+        const em = t === 'bridge' ? 0.38 : t === 'reactor' ? 0.18 : t === 'cryo' ? 0.16 : t === 'dock' ? 0.2 : 0;
+        const emCol = t === 'reactor' ? 0x206070 : t === 'dock' ? 0x5080a0 : 0x80b0d0;
+        m = em ? L({ map: mp, emissive: emCol, emissiveMap: mp, emissiveIntensity: em }) : L({ map: mp });
       }
       else if (key.startsWith('screenK')) m = Bm({ map: screens.items[+key.slice(7) % screens.items.length].t });
       else if (key.startsWith('liftSign')) m = Bm({ map: TX.tex(TX.liftSign(key.slice(8))), toneMapped: false });
@@ -694,6 +708,24 @@ function update(dt) {
     audio.setReactorHum(rh); audio.setCryoBeat(ch);
     if (announceOn && time >= paNext) triggerPA();
   }
+  // room-local fill and softer fog in set-piece spaces (corridors stay as they were)
+  {
+    const D = cur.D, tx = Math.floor(player.x / S), ty = Math.floor(player.z / S);
+    let rt = '';
+    if (tx >= 0 && ty >= 0 && tx < D.W && ty < D.H) {
+      const id = D.roomOf[D.I(tx, ty)];
+      if (id >= 0 && D.grid[D.I(tx, ty)] === ROOM) rt = D.rooms[id].type;
+    }
+    const fill = { bridge: [0xa8d4f0, 0.7], dock: [0xc4d8ec, 0.55], cryo: [0x88c0e0, 0.3], reactor: [0x70d0e0, 0.16] }[rt];
+    const wantI = fill ? fill[1] : 0, wantC = fill ? fill[0] : 0x8eb4d0;
+    const k = Math.min(1, dt * 6);
+    roomFill.intensity += (wantI - roomFill.intensity) * k;
+    roomFill.color.lerp(tmpC.set(wantC), k);
+    const wantNear = fill ? (mobile ? 8 : 12) : FOG_NEAR, wantFar = fill ? (mobile ? 50 : 72) : FOG_FAR;
+    scene.fog.near += (wantNear - scene.fog.near) * k;
+    scene.fog.far += (wantFar - scene.fog.far) * k;
+    scene.fog.color.lerp(tmpC.set(rt === 'bridge' ? 0x0c1c2a : rt === 'dock' ? 0x0a141c : 0x040507), k);
+  }
 
   // doors
   let doorsMoved = false;
@@ -792,18 +824,16 @@ window.game = {
     const cx = (r.x + r.w / 2) * S, cz = (r.y + r.h / 2) * S; const dx = cx - player.x, dz = cz - player.z;
     player.yaw = Math.atan2(-dx, -dz); const l = Math.hypot(dx, dz); player.x += dx / l * back; player.z += dz / l * back; return r.name;
   },
-  bridgeView(kind = 'chair') {
+  bridgeView(kind = 'enter') {
     const r = this.find('bridge', 2)[0]; setDeck(2);
     const look = (x, z) => { player.yaw = Math.atan2(-(x - player.x), -(z - player.z)); };
-    if (kind === 'window') {
-      player.x = r.captainChair.x; player.z = (r.holoCenter ? r.holoCenter.z : r.captainChair.z) - 3.2; player.pitch = 0.06;
-      collide(player); look(r.captainChair.x, r.captainChair.z);
-    } else if (kind === 'holomap' && r.holoCenter) {
-      player.x = r.holoCenter.x + 3.4; player.z = r.holoCenter.z + 0.4; player.pitch = 0.22;
-      collide(player); look(r.holoCenter.x, r.holoCenter.z);
+    const h = r.holoCenter, c = r.captainChair;
+    if (kind === 'window' || kind === 'holomap') {
+      player.x = h.x - 3.4; player.z = r.y * S + 4.4; player.pitch = 0.04;
+      collide(player); look(c.x, (c.z + h.z) * 0.5);
     } else {
-      player.x = r.captainChair.x; player.z = r.captainChair.z + 3.8; player.pitch = 0.1;
-      collide(player); look(r.holoCenter ? r.holoCenter.x : r.captainChair.x, r.y * S + 1.2);
+      player.x = c.x + 4.2; player.z = c.z + 2.6; player.pitch = 0.04;
+      collide(player); look(h.x - 0.4, r.y * S + 2.0);
     }
     player.lastTile = -1;
   },
@@ -816,8 +846,8 @@ window.game = {
   },
   dockView(kind = 'front') {
     const r = this.find('dock', 0)[0]; setDeck(0); const c = r.fighterCenter;
-    if (kind === 'back') { player.x = c.x + 1.4; player.z = c.z - 6.8; player.pitch = 0.14; collide(player); player.yaw = Math.atan2(-(c.x - player.x), -((c.z - 3.6) - player.z)); }
-    else { player.x = c.x - 6.2; player.z = c.z + 6.2; player.pitch = 0.1; collide(player); player.yaw = Math.atan2(-(c.x - player.x), -((c.z + 1.0) - player.z)); }
+    if (kind === 'back') { player.x = c.x + 2.2; player.z = c.z - 7.0; player.pitch = 0.1; collide(player); player.yaw = Math.atan2(-(c.x - player.x), -((c.z - 2.2) - player.z)); }
+    else { player.x = c.x - 7.0; player.z = c.z + 6.6; player.pitch = 0.08; collide(player); player.yaw = Math.atan2(-(c.x - player.x), -((c.z + 0.6) - player.z)); }
     player.lastTile = -1; return r.name;
   },
   cryoView(deck = 0) {

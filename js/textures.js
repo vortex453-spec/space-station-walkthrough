@@ -419,3 +419,25 @@ export function dockSign() {
   g.font = 'bold 72px sans-serif'; g.fillText('DOCKING BAY', 384, 100);
   return c;
 }
+
+export function fighterHull() {
+  const S = 512; const [c, g] = canvas(S, S);
+  g.fillStyle = '#d0d7de'; g.fillRect(0, 0, S, S);
+  noise(g, S, S, 10);
+  g.strokeStyle = 'rgba(25,35,45,0.5)'; g.lineWidth = 2;
+  for (let i = 0; i <= S; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, S); g.stroke(); }
+  for (let j = 0; j <= S; j += 40) { g.beginPath(); g.moveTo(0, j); g.lineTo(S, j); g.stroke(); }
+  for (let i = 0; i < 14; i++) {
+    g.fillStyle = i % 3 ? 'rgba(30,45,60,0.14)' : 'rgba(255,255,255,0.1)';
+    g.fillRect((i * 73) % 480, (i * 97) % 460, 36 + (i % 3) * 10, 22);
+  }
+  g.fillStyle = '#1ad0e8'; g.fillRect(0, 236, S, 8);
+  g.fillStyle = '#0a3a44'; g.fillRect(0, 244, S, 3);
+  g.fillStyle = '#f0c040'; g.fillRect(0, 40, S, 5);
+  g.fillStyle = '#151515'; g.fillRect(0, 45, S, 5);
+  rivets(g, 8, 8, 504, 8, 20);
+  rivets(g, 8, 504, 504, 504, 20);
+  g.fillStyle = '#16303a'; g.font = 'bold 42px sans-serif'; g.textAlign = 'center';
+  g.fillText('KES-07', 256, 400);
+  return c;
+}

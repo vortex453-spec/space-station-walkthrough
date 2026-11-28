@@ -48,7 +48,7 @@ function glowTex(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,200,120,0)') {
 }
 function nebulaTex(h) {
   const [c, g] = canvas(256, 256);
-  for (let i = 0; i < 40; i++) { const x = 128 + (R() - 0.5) * 140, y = 128 + (R() - 0.5) * 140, r = 30 + R() * 70; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `hsla(${h + R() * 40},80%,55%,0.08)`); gr.addColorStop(1, 'hsla(0,0%,0%,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+  for (let i = 0; i < 40; i++) { const x = 128 + (R() - 0.5) * 140, y = 128 + (R() - 0.5) * 140, r = 30 + R() * 70; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `hsla(${h + R() * 40},85%,62%,0.16)`); gr.addColorStop(1, 'hsla(0,0%,0%,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
   return new THREE.CanvasTexture(c);
 }
 
@@ -102,6 +102,17 @@ export function buildSpace() {
     const d = new THREE.Vector3(R() * 2 - 1, (R() * 2 - 1) * 0.4, R() * 2 - 1).normalize().multiplyScalar(3500);
     sp.position.copy(d); sp.scale.setScalar(1500 + R() * 1500); scene.add(sp);
   }
+  // Stronger colour in the directions the set-piece windows face (bridge -Z, dock +Z)
+  const placeNeb = (h, x, y, z, scale, op = 1) => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: nebulaTex(h), blending: THREE.AdditiveBlending, depthWrite: false, opacity: op }));
+    sp.position.set(x, y, z); sp.scale.setScalar(scale); scene.add(sp);
+  };
+  placeNeb(280, -900, 280, -3100, 3400, 1);
+  placeNeb(200, 700, 120, -2900, 2600, 1);
+  placeNeb(310, -200, -80, -2700, 2200, 0.95);
+  placeNeb(30, 400, 40, -2500, 1800, 0.85);
+  placeNeb(195, 150, 180, 3000, 2800, 1);
+  placeNeb(260, -600, -40, 2600, 2000, 0.9);
   // sun
   const sunDir = new THREE.Vector3(-0.6, 0.25, -0.75).normalize();
   const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(255,250,235,1)', 'rgba(255,190,110,0)'), blending: THREE.AdditiveBlending, depthWrite: false }));
