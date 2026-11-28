@@ -9,9 +9,37 @@ const NUM_DECKS = 3;
 const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 
+function detectMobile() {
+  const q = params.get('mobile');
+  if (q === '1') return true;
+  if (q === '0') return false;
+  try {
+    const s = localStorage.getItem('kestrel-mode');
+    if (s === 'mobile') return true;
+    if (s === 'pc') return false;
+  } catch (e) {}
+  const touch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+  const coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const small = !!(window.matchMedia && matchMedia('(max-width: 820px)').matches);
+  return !!(touch || coarse || small);
+}
+function setMode(next, reload = true) {
+  try { localStorage.setItem('kestrel-mode', next ? 'mobile' : 'pc'); } catch (e) {}
+  if (!reload) return;
+  const u = new URL(location.href);
+  u.searchParams.set('mobile', next ? '1' : '0');
+  location.replace(u.href);
+}
+const mobile = detectMobile();
+document.body.classList.add(mobile ? 'mobile' : 'pc');
+document.body.classList.toggle('portrait', innerHeight > innerWidth);
+document.body.classList.toggle('landscape', innerWidth >= innerHeight);
+if ($('start-label')) $('start-label').textContent = mobile ? 'TAP TO START' : 'CLICK TO START';
+if ($('start-label-top')) $('start-label-top').style.display = mobile ? 'block' : 'none';
+
 // ---------- renderer / scenes ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+const renderer = new THREE.WebGLRenderer({ antialias: !mobile, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.1 : 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -20,11 +48,13 @@ renderer.autoClear = false;
 $('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x040507, 5, 46);
-const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 70);
+scene.fog = new THREE.Fog(0x040507, mobile ? 4 : 5, mobile ? 30 : 46);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, mobile ? 42 : 70);
 camera.rotation.order = 'YXZ';
 scene.add(new THREE.HemisphereLight(0x8a98a8, 0x141414, 0.55));
-const POOL = 8;
+const POOL = mobile ? 4 : 8;
+const CULL_DIST = mobile ? 36 : 62;
+const LIGHT_RANGE = mobile ? 140 : 260;
 const pool = [];
 for (let i = 0; i < POOL; i++) { const l = new THREE.PointLight(0xffffff, 0, 10, 2); scene.add(l); pool.push(l); }
 const space = buildSpace();
@@ -148,8 +178,21 @@ function spawn() {
 // ---------- input ----------
 const keys = new Set();
 let started = false, mapOn = false, locked = false;
+let revealMap = false;
+try { revealMap = localStorage.getItem('kestrel-reveal-map') === '1'; } catch (e) {}
+function applyRevealUI() {
+  for (const id of ['reveal-map', 'reveal-map-help']) { const el = $(id); if (el) el.checked = revealMap; }
+}
+function setReveal(on) {
+  revealMap = !!on;
+  try { localStorage.setItem('kestrel-reveal-map', revealMap ? '1' : '0'); } catch (e) {}
+  applyRevealUI();
+  if (mapOn) drawMap();
+}
+function toggleReveal() { setReveal(!revealMap); }
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Space', 'PageUp', 'PageDown'].includes(e.code)) e.preventDefault();
+  if (e.code === 'KeyF') { e.preventDefault(); if (!e.repeat) toggleReveal(); return; }
   if (!started) { if (e.code !== 'Tab') start(); return; }
   if (e.repeat) { keys.add(e.code); return; }
   keys.add(e.code);
@@ -161,25 +204,161 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-$('overlay').addEventListener('click', () => start(true));
-renderer.domElement.addEventListener('click', () => { if (started && !locked) { try { renderer.domElement.requestPointerLock(); } catch (e) {} } });
+$('overlay').addEventListener('click', (e) => { if (e.target.closest('[data-no-start]')) return; start(true); });
+for (const id of ['start-label', 'start-label-top']) {
+  const el = $(id);
+  if (el) el.addEventListener('click', (e) => { e.stopPropagation(); start(true); });
+}
+renderer.domElement.addEventListener('click', () => { if (started && !locked && !mobile) { try { renderer.domElement.requestPointerLock(); } catch (e) {} } });
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; });
 addEventListener('mousemove', (e) => {
-  if (!locked) return;
+  if (!locked || mobile) return;
   player.yaw -= e.movementX * 0.0022; player.pitch -= e.movementY * 0.0022;
   player.pitch = Math.max(-1.3, Math.min(1.3, player.pitch));
 });
+function requestFS() {
+  const el = document.documentElement;
+  const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+  if (fn) { try { const p = fn.call(el); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+}
 function start(fromClick) {
   if (started) return; started = true;
   $('overlay').classList.add('gone');
   audio.start();
-  if (fromClick) { try { renderer.domElement.requestPointerLock(); } catch (e) {} }
+  if (fromClick && mobile) requestFS();
+  if (fromClick && !mobile) { try { renderer.domElement.requestPointerLock(); } catch (e) {} }
 }
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+function viewSize() {
+  const vv = window.visualViewport;
+  return { w: (vv && vv.width) || innerWidth, h: (vv && vv.height) || innerHeight };
+}
+function onResize() {
+  const { w, h } = viewSize();
+  document.body.classList.toggle('portrait', h > w);
+  document.body.classList.toggle('landscape', w >= h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
   space.camera.aspect = camera.aspect; space.camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.1 : 1.25));
+}
+addEventListener('resize', onResize);
+if (window.visualViewport) visualViewport.addEventListener('resize', onResize);
+$('switch-mob') && $('switch-mob').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setMode(true); });
+$('switch-pc') && $('switch-pc').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setMode(false); });
+$('switch-from-help') && $('switch-from-help').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setMode(false); });
+applyRevealUI();
+for (const id of ['reveal-map', 'reveal-map-help']) {
+  const el = $(id);
+  if (!el) continue;
+  el.addEventListener('click', (e) => e.stopPropagation());
+  el.addEventListener('change', (e) => { e.stopPropagation(); setReveal(el.checked); });
+}
+$('help-close') && $('help-close').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); $('help-sheet').classList.remove('open'); });
+$('help-sheet') && $('help-sheet').addEventListener('click', (e) => {
+  if (e.target !== $('help-sheet')) return;
+  if (performance.now() - (+$('help-sheet').dataset.opened || 0) < 500) return;
+  $('help-sheet').classList.remove('open');
 });
+
+
+// ---------- touch controls (mobile mode) ----------
+const joy = { x: 0, y: 0, len: 0, active: false, id: null };
+const look = { id: null, x: 0, y: 0 };
+const JOY_R = 62;
+function joyCenter() {
+  const el = $('joy'); const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, rad: r.width / 2 };
+}
+function setJoyFrom(cx, cy, px, py, rad) {
+  let dx = px - cx, dy = py - cy, len = Math.hypot(dx, dy);
+  const max = Math.max(24, rad - 8);
+  if (len > max) { dx *= max / len; dy *= max / len; len = max; }
+  const nx = dx / max, ny = -dy / max;
+  const dead = 0.12; const sc = len / max;
+  joy.x = Math.abs(nx) < dead ? 0 : nx;
+  joy.y = Math.abs(ny) < dead ? 0 : ny;
+  joy.len = sc;
+  joy.active = sc > dead;
+  const k = $('joy-knob'); if (k) k.style.transform = `translate(${dx}px,${dy}px)`;
+}
+function resetJoy() { joy.x = joy.y = joy.len = 0; joy.active = false; joy.id = null; const k = $('joy-knob'); if (k) k.style.transform = ''; }
+function isCtl(el) { return el && el.closest && el.closest('.mbtn, .switch, #help-sheet, [data-no-start]'); }
+function onPtrDown(e) {
+  if (!mobile || !started) return;
+  if (isCtl(e.target)) return;
+  if ($('help-sheet') && $('help-sheet').classList.contains('open')) return;
+  const x = e.clientX, y = e.clientY, { w } = viewSize();
+  const jc = joyCenter();
+  const nearJoy = Math.hypot(x - jc.x, y - jc.y) < jc.rad + 36 || x < w * 0.42;
+  if (joy.id == null && nearJoy) {
+    joy.id = e.pointerId; setJoyFrom(jc.x, jc.y, x, y, jc.rad);
+    try { e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+    return;
+  }
+  if (look.id == null && x >= w * 0.42) {
+    look.id = e.pointerId; look.x = x; look.y = y;
+    try { e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  }
+}
+function onPtrMove(e) {
+  if (!mobile) return;
+  if (e.pointerId === joy.id) {
+    const jc = joyCenter(); setJoyFrom(jc.x, jc.y, e.clientX, e.clientY, jc.rad); e.preventDefault();
+  } else if (e.pointerId === look.id) {
+    const dx = e.clientX - look.x, dy = e.clientY - look.y;
+    look.x = e.clientX; look.y = e.clientY;
+    player.yaw -= dx * 0.005; player.pitch -= dy * 0.004;
+    player.pitch = Math.max(-1.3, Math.min(1.3, player.pitch));
+    e.preventDefault();
+  }
+}
+function onPtrUp(e) {
+  if (e.pointerId === joy.id) resetJoy();
+  if (e.pointerId === look.id) look.id = null;
+}
+const ptrOpts = { passive: false };
+addEventListener('pointerdown', onPtrDown, ptrOpts);
+addEventListener('pointermove', onPtrMove, ptrOpts);
+addEventListener('pointerup', onPtrUp, ptrOpts);
+addEventListener('pointercancel', onPtrUp, ptrOpts);
+// iOS Safari sometimes needs touch events as well (and they must be cancelled to block scroll/zoom)
+function copyTouch(fn) {
+  return (e) => {
+    if (!mobile) return;
+    for (const t of e.changedTouches) {
+      fn({ pointerId: t.identifier, clientX: t.clientX, clientY: t.clientY, target: e.target, pointerType: 'touch', preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() });
+    }
+    if (started) e.preventDefault();
+  };
+}
+// only add touch aliases if pointer events might not fire (older iOS); pointer events already handle modern browsers
+if (!window.PointerEvent) {
+  addEventListener('touchstart', copyTouch(onPtrDown), ptrOpts);
+  addEventListener('touchmove', copyTouch(onPtrMove), ptrOpts);
+  addEventListener('touchend', copyTouch(onPtrUp), ptrOpts);
+  addEventListener('touchcancel', copyTouch(onPtrUp), ptrOpts);
+}
+addEventListener('gesturestart', (e) => e.preventDefault());
+addEventListener('contextmenu', (e) => { if (mobile) e.preventDefault(); });
+function bindBtn(id, fn) {
+  const el = $(id); if (!el) return;
+  let last = 0;
+  const fire = (e) => { e.preventDefault(); e.stopPropagation(); const now = performance.now(); if (now - last < 350) return; last = now; fn(e); };
+  el.addEventListener('pointerup', fire);
+  el.addEventListener('click', fire);
+}
+addEventListener('touchmove', (e) => {
+  if (!mobile) return;
+  if (e.target.closest && e.target.closest('.card')) return;
+  e.preventDefault();
+}, { passive: false });
+bindBtn('btn-map', () => { mapOn = !mapOn; $('map').style.display = mapOn ? 'block' : 'none'; $('btn-map').classList.toggle('on', mapOn); });
+bindBtn('btn-mute', () => { audio.setMuted(!audio.muted); $('btn-mute').classList.toggle('on', audio.muted); $('btn-mute').textContent = audio.muted ? 'Muted' : 'Mute'; $('mute').textContent = !mobile && audio.muted ? '🔇 muted (M)' : ''; });
+bindBtn('btn-help', () => { const sh = $('help-sheet'); sh.classList.toggle('open'); if (sh.classList.contains('open')) sh.dataset.opened = String(performance.now()); });
+bindBtn('btn-up', () => tryLift(1));
+bindBtn('btn-down', () => tryLift(-1));
 
 // ---------- collision ----------
 const RAD = 0.32;
@@ -223,7 +402,7 @@ pMesh.frustumCulled = false; scene.add(pMesh);
 let pNext = 0;
 function resetSparks() { for (const p of parts) p.life = 0; }
 function burst(site) {
-  const n = 25 + Math.floor(Math.random() * 45);
+  const n = mobile ? 8 + Math.floor(Math.random() * 14) : 25 + Math.floor(Math.random() * 45);
   for (let i = 0; i < n; i++) {
     const p = parts[pNext]; pNext = (pNext + 1) % MAXP;
     p.x = site.p.x; p.y = site.p.y; p.z = site.p.z;
@@ -275,7 +454,7 @@ function updateLights(t, dt) {
   for (const fx of cur.fixtures) {
     if (fx.mode === 'spark') fx.level = Math.max(0, fx.level - dt * 6);
     const dx = fx.pos.x - player.x, dz = fx.pos.z - player.z, d2 = dx * dx + dz * dz;
-    if (d2 > 260) continue;
+    if (d2 > LIGHT_RANGE) continue;
     const lv = levelOf(fx, t); const e = fx.intensity * lv; if (e < 0.05) continue;
     fx._e = e; fx._s = e / (d2 + 2); cand.push(fx);
   }
@@ -309,7 +488,15 @@ function updateHUD() {
   if (near) $('prompt').textContent = 'LIFT — step onto the glowing pad';
   if (lr) {
     const up = player.deck < NUM_DECKS - 1, dn = player.deck > 0;
-    $('prompt').textContent = `LIFT — ${up ? 'E / PgUp: up to Deck ' + (player.deck + 2) : ''}${up && dn ? '   ·   ' : ''}${dn ? 'Q / PgDn: down to Deck ' + player.deck : ''}`;
+    $('prompt').textContent = mobile
+      ? `LIFT — tap ${up ? '▲ up to Deck ' + (player.deck + 2) : ''}${up && dn ? '   ·   ' : ''}${dn ? '▼ down to Deck ' + player.deck : ''}`
+      : `LIFT — ${up ? 'E / PgUp: up to Deck ' + (player.deck + 2) : ''}${up && dn ? '   ·   ' : ''}${dn ? 'Q / PgDn: down to Deck ' + player.deck : ''}`;
+  }
+  const lb = $('lift-btns');
+  if (lb) {
+    lb.classList.toggle('ready', !!lr);
+    if ($('btn-up')) $('btn-up').style.visibility = (lr && player.deck < NUM_DECKS - 1) || !lr ? 'visible' : 'hidden';
+    if ($('btn-down')) $('btn-down').style.visibility = (lr && player.deck > 0) || !lr ? 'visible' : 'hidden';
   }
 }
 const typeCol = { computer: '#2f7fc4', quarters: '#b8742e', supply: '#a08a2a', engineering: '#c4492f', mess: '#4f9a4a', medbay: '#bbbbbb', lift: '#20d0d0', bridge: '#6b8fd8' };
@@ -317,10 +504,14 @@ function drawMap() {
   const D = cur.D, sz = mapCv.width, sc = sz / D.W;
   mapG.fillStyle = 'rgba(4,10,16,0.85)'; mapG.fillRect(0, 0, sz, sz);
   for (let y = 0; y < D.H; y++) for (let x = 0; x < D.W; x++) {
-    const k = D.I(x, y); if (!cur.explored[k]) continue;
+    const k = D.I(x, y);
+    if (!D.isOpen(x, y)) continue;
+    if (!revealMap && !cur.explored[k]) continue;
     const g = D.grid[k];
+    mapG.globalAlpha = (!revealMap || cur.explored[k]) ? 1 : 0.4;
     mapG.fillStyle = g === ROOM ? typeCol[D.rooms[D.roomOf[k]].type] : g === DOOR ? '#e0c040' : '#5d6b78';
     mapG.fillRect(x * sc, y * sc, sc + 0.5, sc + 0.5);
+    mapG.globalAlpha = 1;
   }
   for (const r of D.alive) if (r.type === 'lift') {
     const lx = (r.x + 1.5) * sc, ly = (r.y + 1.5) * sc;
@@ -333,7 +524,7 @@ function drawMap() {
   mapG.strokeStyle = 'rgba(255,80,80,0.6)'; mapG.lineWidth = 1; mapG.beginPath(); mapG.arc(px, pz, 8, 0, 7); mapG.stroke();
   mapG.save(); mapG.translate(px, pz); mapG.rotate(-player.yaw);
   mapG.fillStyle = '#ff4040'; mapG.beginPath(); mapG.moveTo(0, -6); mapG.lineTo(4, 4); mapG.lineTo(-4, 4); mapG.fill(); mapG.restore();
-  mapG.fillStyle = '#9fd4ff'; mapG.font = '11px monospace'; mapG.fillText(`DECK ${player.deck + 1} · explored · L = lift`, 6, sz - 6);
+  mapG.fillStyle = '#9fd4ff'; mapG.font = '11px monospace'; mapG.fillText(`DECK ${player.deck + 1} · ${revealMap ? 'full map' : 'explored'} · L = lift`, 6, sz - 6);
 }
 function markExplored() {
   const D = cur.D; const tx = Math.floor(player.x / S), ty = Math.floor(player.z / S);
@@ -373,11 +564,12 @@ function update(dt) {
   if (started && !lifting) {
     const turn = (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0);
     player.yaw += turn * 2.0 * dt;
-    const mv = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0);
-    const st = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-    const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    let mv = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0);
+    let st = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+    let run = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    if (joy.active) { mv = joy.y; st = joy.x; run = joy.len >= 0.82; }
     if (mv || st) {
-      const sp = (run ? 5.5 : 2.8) * dt;
+      const sp = (run ? 5.5 : 2.8) * dt * (joy.active ? Math.max(Math.hypot(joy.x, joy.y), 0.35) : 1);
       const sx = Math.sin(player.yaw), cz = Math.cos(player.yaw);
       let vx = -sx * mv + cz * st, vz = -cz * mv - sx * st; const l = Math.hypot(vx, vz); vx /= l; vz /= l;
       const n = Math.ceil(sp / 0.15); const p = { x: player.x, z: player.z };
@@ -423,7 +615,7 @@ function update(dt) {
     if (s.timer <= 0) {
       s.timer = 0.6 + Math.random() * (Math.random() < 0.3 ? 0.8 : 4);
       const d = Math.hypot(s.p.x - player.x, s.p.z - player.z);
-      if (d < 30) { burst(s); if (started && d < 22) audio.crackle(s.p, 0.3 + Math.random() * 0.6); }
+      if (d < (mobile ? 16 : 30)) { burst(s); if (started && d < (mobile ? 14 : 22)) audio.crackle(s.p, 0.3 + Math.random() * 0.6); }
     }
   }
   updateParticles(dt);
@@ -443,10 +635,10 @@ function update(dt) {
   for (const a of cur.anim) { if (a.axis === 'z') a.m.rotation.z += a.spin * dt; else a.m.rotation.y += a.spin * dt; }
   { const bm = mats.get('liftBeam').map; bm.offset.y = (bm.offset.y - dt * 0.35) % 1; const cm = mats.get('liftCore').map; if (cm !== bm) cm.offset.y = (cm.offset.y - dt * 0.6) % 1; }
   updateLights(time, dt);
-  screens.update(dt);
+  if (!mobile || (Math.floor(time * 8) % 2 === 0)) screens.update(dt);
   space.update(dt);
   cullT -= dt;
-  if (cullT <= 0) { cullT = 0.2; for (const cg of cur.chunkGroups) { const c = cg.userData.center; cg.visible = Math.hypot(c.x - player.x, c.z - player.z) < 62; } }
+  if (cullT <= 0) { cullT = mobile ? 0.3 : 0.2; for (const cg of cur.chunkGroups) { const c = cg.userData.center; cg.visible = Math.hypot(c.x - player.x, c.z - player.z) < CULL_DIST; } }
   markExplored();
   updateHUD();
   mapT -= dt; if (mapOn && mapT <= 0) { mapT = 0.15; drawMap(); }
@@ -468,8 +660,13 @@ window.game = {
   get player() { return player; }, get deck() { return cur; }, decks, get fps() { return fps; },
   teleport(deck, tx, ty, yaw = 0, pitch = 0) { setDeck(deck); player.x = (tx + 0.5) * S; player.z = (ty + 0.5) * S; player.yaw = yaw; player.pitch = pitch; player.lastTile = -1; },
   find(type, deck = player.deck) { return getDeck(deck).D.alive.filter((r) => r.type === type); },
-  toggleMap() { mapOn = !mapOn; $('map').style.display = mapOn ? 'block' : 'none'; },
+  toggleMap() { mapOn = !mapOn; $('map').style.display = mapOn ? 'block' : 'none'; if (mapOn) drawMap(); },
+  setReveal, toggleReveal, get revealMap() { return revealMap; },
   start: () => start(false),
+  get mobile() { return mobile; },
+  get joy() { return joy; },
+  setMode,
+
   // test helpers
   spot(kind, deck = player.deck, n = 0) {
     const W = getDeck(deck), D = W.D; const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];

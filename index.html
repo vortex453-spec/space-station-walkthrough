@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Station Kestrel — 3D Walkthrough</title>
 <style>
-  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif;color:#cfe6ff}
-  #app canvas{display:block}
-  #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(10,20,30,.82),rgba(0,0,0,.95));cursor:pointer;z-index:10;transition:opacity .6s}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif;color:#cfe6ff;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+  #app, #app canvas{display:block;width:100%;height:100%;touch-action:none}
+  #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(10,20,30,.82),rgba(0,0,0,.95));cursor:pointer;z-index:10;transition:opacity .6s;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   #overlay.gone{opacity:0;pointer-events:none}
   .card{max-width:560px;padding:34px 40px;border:1px solid #2c4a63;background:rgba(6,14,22,.85);box-shadow:0 0 40px rgba(60,160,255,.15)}
   h1{margin:0 0 4px;font-size:30px;letter-spacing:.12em;color:#ffd36b}
@@ -22,28 +24,134 @@
   @keyframes pl{0%{color:#ffd36b;border-color:#ffd36b}100%{}}
   #hint{position:fixed;left:14px;bottom:12px;font-size:12px;color:#8fb0c8;background:rgba(4,10,16,.5);padding:6px 10px;z-index:5;line-height:1.5}
   #hint.hidden{display:none}
-  #prompt{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);padding:8px 16px;background:rgba(30,20,0,.7);border:1px solid #d9a91c;color:#ffd36b;font-size:15px;display:none;z-index:5}
+  #prompt{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);padding:8px 16px;background:rgba(30,20,0,.7);border:1px solid #d9a91c;color:#ffd36b;font-size:15px;display:none;z-index:5;white-space:nowrap}
   #map{position:fixed;top:14px;right:14px;width:245px;height:245px;border:1px solid #2c4a63;display:none;z-index:5;image-rendering:pixelated}
   #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:8}
   #mute,#fps{position:fixed;right:14px;bottom:12px;font-size:12px;color:#ffd36b;z-index:5}
   #fps{bottom:30px;color:#7f7}
   #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000;color:#9fd4ff;z-index:20;letter-spacing:.2em}
   .cross{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(200,230,255,.35);z-index:4}
+
+  /* start-screen mode switch — visible in both layouts */
+  .toggle{display:flex;align-items:center;gap:10px;margin:14px 0 0;padding:10px 14px;border:1px solid #2c4a63;background:rgba(8,20,28,.6);color:#cfe6ff;cursor:pointer;font-size:15px;letter-spacing:.04em;user-select:none;text-align:left}
+  .toggle input{width:18px;height:18px;accent-color:#30e8ff;flex:none}
+  .toggle span{color:#9fd4ff;font-size:13px;margin-left:auto;opacity:.8}
+  .switch{display:block;width:100%;margin:16px 0 0;padding:12px 16px;border:1px solid #30e8ff;background:rgba(16,50,60,.7);color:#d8fdff;font:inherit;font-size:16px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;text-align:center}
+  .switch:hover,.switch:active{background:rgba(48,232,255,.22)}
+  .pc-only,.mob-only{display:none}
+  body.pc .pc-only{display:table}
+  body.pc .switch.pc-only,body.mobile .switch.mob-only{display:block}
+  body.mobile .mob-only.block{display:block}
+  body.pc #help-pc{display:table}
+  body.mobile #help-mob{display:table}
+  body.mobile #help-pc,body.pc #help-mob{display:none}
+
+  /* ---------- mobile chrome ---------- */
+  body.mobile #hint{display:none}
+  body.mobile #mute{display:none}
+  body.mobile .cross{display:none}
+  body.mobile #controls{display:block}
+  #controls{display:none}
+  #joy{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:148px;height:148px;border-radius:50%;background:rgba(8,20,28,.4);border:2px solid rgba(159,212,255,.35);z-index:6;pointer-events:none}
+  #joy-knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:rgba(159,212,255,.4);border:2px solid rgba(200,240,255,.7);box-shadow:0 0 12px rgba(48,232,255,.25)}
+  .btns{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:6}
+  .btn-row{display:flex;gap:8px}
+  .mbtn{appearance:none;-webkit-appearance:none;min-width:64px;height:52px;padding:0 12px;border-radius:12px;border:1px solid rgba(159,212,255,.4);background:rgba(8,20,28,.55);color:#cfe6ff;font:600 13px/1 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;pointer-events:auto;touch-action:none;user-select:none}
+  .mbtn.wide{min-width:72px}
+  .mbtn:active{background:rgba(48,232,255,.25)}
+  .mbtn.on{border-color:#30e8ff;color:#d8fdff;box-shadow:0 0 10px rgba(48,232,255,.35)}
+  .lift-btns{display:flex;gap:8px;opacity:.35;pointer-events:none;transition:opacity .2s, box-shadow .2s}
+  .lift-btns.ready{opacity:1;pointer-events:auto}
+  .lift-btns.ready .mbtn{border-color:#30e8ff;color:#d8fdff;background:rgba(0,60,70,.7);box-shadow:0 0 16px rgba(48,232,255,.55);animation:glow 1.2s infinite}
+  @keyframes glow{50%{box-shadow:0 0 22px rgba(48,232,255,.9)}}
+  #rotate{display:none;position:fixed;top:52px;left:50%;transform:translateX(-50%);padding:5px 12px;background:rgba(8,20,28,.7);border:1px solid #2c4a63;color:#ffd36b;font-size:12px;letter-spacing:.06em;z-index:6;white-space:nowrap;pointer-events:none}
+  #help-sheet{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9;align-items:center;justify-content:center;padding:24px}
+  #help-sheet.open{display:flex}
+  #help-sheet .card{max-height:80dvh;overflow:auto;touch-action:pan-y;cursor:default}
+  body.mobile.portrait #rotate{display:block}
+
+  body.mobile #label{top:max(8px,env(safe-area-inset-top));max-width:min(92vw,520px);overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:5px 12px;letter-spacing:.08em}
+  body.mobile #prompt{bottom:auto;top:max(44px,calc(env(safe-area-inset-top) + 40px));font-size:13px;padding:6px 12px;white-space:normal;text-align:center;max-width:80vw}
+  body.mobile.portrait #prompt{top:max(70px,calc(env(safe-area-inset-top) + 64px))}
+  body.mobile #map{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));width:36vmin;height:36vmin;max-width:200px;max-height:200px}
+  body.mobile.portrait #map{width:42vw;height:42vw;max-width:180px;max-height:180px;top:max(40px,calc(env(safe-area-inset-top) + 32px))}
+
+  body.mobile .card{max-width:min(560px,94vw);max-height:90dvh;overflow:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:22px 22px 28px;cursor:default}
+  body.mobile h1{font-size:24px}
+  body.mobile .sub{font-size:13px;margin-bottom:12px}
+  body.mobile table{font-size:13px}
+  body.mobile td{padding:3px 6px}
+  body.mobile .go{margin-top:14px;font-size:18px}
+
+
+  body.mobile #start-label{position:sticky;bottom:0;margin:8px -22px -22px;padding:14px 22px 16px;background:linear-gradient(rgba(6,14,22,0),rgba(6,14,22,.95) 28%,rgba(6,14,22,1));z-index:2}
+  #start-label-top{display:none;margin:8px 0 12px}
+  body.mobile #start-label-top{display:block}
+  @media (max-height: 500px) {
+    body.mobile .card{padding:12px 16px 16px;max-height:96dvh}
+    body.mobile h1{font-size:20px}
+    body.mobile .sub{font-size:12px;margin-bottom:6px}
+    body.mobile table{font-size:12px}
+    body.mobile td{padding:1px 5px}
+    body.mobile .switch,.toggle{margin-top:8px;padding:8px 12px;font-size:14px}
+    body.mobile #start-label{margin:8px -16px -16px}
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    body.mobile #joy{width:120px;height:120px}
+    body.mobile #joy-knob{width:52px;height:52px;margin:-26px}
+    body.mobile .mbtn{height:44px;min-width:56px;font-size:12px}
+  }
 </style>
 </head>
 <body>
 <div id="app"></div>
 <div class="cross"></div>
 <div id="label">DECK 2</div>
-<div id="hint">↑ ↓ move · ← → turn · A/D strafe · Shift run · click for mouse look (Esc to release) · Tab/N map · E/Q lift · M mute · H hide</div>
+<div id="hint">↑ ↓ move · ← → turn · A/D strafe · Shift run · click for mouse look (Esc to release) · Tab/N map · F full map · E/Q lift · M mute · H hide</div>
+<div id="rotate">↻ Rotate your phone for the best view</div>
 <div id="prompt"></div>
 <canvas id="map" width="245" height="245"></canvas>
 <div id="mute"></div><div id="fps"></div>
 <div id="fade"></div>
+
+<div id="controls">
+  <div id="joy"><div id="joy-knob"></div></div>
+  <div class="btns">
+    <div class="btn-row">
+      <button type="button" class="mbtn" id="btn-map">Map</button>
+      <button type="button" class="mbtn" id="btn-mute">Mute</button>
+      <button type="button" class="mbtn" id="btn-help">?</button>
+    </div>
+    <div class="lift-btns" id="lift-btns">
+      <button type="button" class="mbtn wide" id="btn-up">Lift ▲</button>
+      <button type="button" class="mbtn wide" id="btn-down">Lift ▼</button>
+    </div>
+  </div>
+</div>
+
+<div id="help-sheet">
+  <div class="card">
+    <h1>CONTROLS</h1>
+    <div class="sub">Left thumb moves you. Right thumb looks around.</div>
+    <table>
+      <tr><td>Joystick</td><td>Walk · push to the edge to run</td></tr>
+      <tr><td>Right side</td><td>Drag to look / turn</td></tr>
+      <tr><td>MAP</td><td>Where you've been. Cyan L marks the lifts.</td></tr>
+      <tr><td>Full map</td><td>Show the whole deck, not just places you've walked.</td></tr>
+      <tr><td>LIFT ▲ ▼</td><td>Ride a lift when you're on the glowing pad. Look for a cyan LIFT sign over the doorway.</td></tr>
+      <tr><td>MUTE</td><td>Sound on / off</td></tr>
+    </table>
+    <label class="toggle" data-no-start><input type="checkbox" id="reveal-map-help" data-no-start> Reveal full map <span>off by default</span></label>
+    <button type="button" class="switch" id="switch-from-help" data-no-start>Switch to PC version</button>
+    <div class="go" id="help-close" data-no-start style="animation:none;cursor:pointer">CLOSE</div>
+  </div>
+</div>
+
 <div id="overlay"><div class="card">
   <h1>STATION KESTREL</h1>
   <div class="sub">Deep-space station · 3 decks · somewhere in the Kepler system.<br>Find the Captain's Bridge on the top deck… if you can.</div>
-  <table>
+  <div class="go" id="start-label-top">TAP TO START</div>
+  <table id="help-pc">
     <tr><td>↑ / W</td><td>Walk forward</td></tr>
     <tr><td>↓ / S</td><td>Walk backward</td></tr>
     <tr><td>← →</td><td>Turn left / right</td></tr>
@@ -52,9 +160,21 @@
     <tr><td>Mouse</td><td>Look around (click the view; Esc releases)</td></tr>
     <tr><td>E / Q</td><td>Ride a lift up / down: find a doorway with a glowing cyan <b>LIFT</b> sign, then stand on the glowing pad in the light beam. Cyan <b>LIFT →</b> signs at some junctions point the way.</td></tr>
     <tr><td>Tab / N</td><td>Toggle the map of where you've been (off by default). Cyan L marks the lifts.</td></tr>
+    <tr><td>F</td><td>Reveal the full deck on the map (off by default).</td></tr>
     <tr><td>M</td><td>Mute sound</td></tr>
   </table>
-  <div class="go">CLICK TO START</div>
+  <table id="help-mob">
+    <tr><td>Joystick</td><td>Walk — left thumb. Push to the edge to run.</td></tr>
+    <tr><td>Right side</td><td>Drag with your right thumb to look and turn.</td></tr>
+    <tr><td>MAP</td><td>Where you've been (off by default). Cyan L marks the lifts.</td></tr>
+    <tr><td>Full map</td><td>Optional: show the whole deck, not just places you've walked.</td></tr>
+    <tr><td>LIFT ▲ ▼</td><td>Ride a lift: find a doorway with a glowing cyan <b>LIFT</b> sign, stand on the glowing pad, then tap these buttons.</td></tr>
+    <tr><td>MUTE / ?</td><td>Sound on or off, and this help.</td></tr>
+  </table>
+  <button type="button" class="switch pc-only" id="switch-mob" data-no-start>Switch to mobile version</button>
+  <button type="button" class="switch mob-only" id="switch-pc" data-no-start>Switch to PC version</button>
+  <label class="toggle" id="reveal-wrap" data-no-start><input type="checkbox" id="reveal-map" data-no-start> Reveal full map <span>off by default · F</span></label>
+  <div class="go" id="start-label">CLICK TO START</div>
 </div></div>
 <div id="loading">LOADING STATION…</div>
 <script type="module" src="js/main.js"></script>
