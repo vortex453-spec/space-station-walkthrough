@@ -106,6 +106,9 @@ function makeMats() {
     table: () => L({ color: 0x6f665a }), mug: () => L({ color: 0xd04a2a }), book: () => L({ color: 0x2a5d9c }),
     plantPot: () => L({ color: 0x9c5b34 }), plant: () => L({ color: 0x2f8a3a }),
     chair: () => L({ color: 0x2c3036 }), captainChair: () => L({ color: 0x7a2a2e, emissive: 0x2a1014, emissiveIntensity: 0.18 }),
+    adPoster: () => Bm({ color: 0xffffff, toneMapped: false }),
+    adFrame: () => Bm({ color: 0x2a2c30, toneMapped: false }),
+    adTrim: () => Bm({ color: 0xffe6a0, toneMapped: false }),
     shelf: () => L({ color: 0x5e646a }), cardboard: () => L({ color: 0x9b7a4e }),
     barrel: () => L({ map: TX.tex(TX.barrel()) }),
     liftTrim: () => Bm({ color: 0x40f0ff, toneMapped: false }),
@@ -179,6 +182,13 @@ function makeMats() {
 }
 const mats = makeMats();
 mats.mobile = mobile;
+const AD_URL = 'https://adboardracer.com/';
+new THREE.TextureLoader().load('assets/adboard-racer.jpg', (t) => {
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  const m = mats.get('adPoster'); m.map = t; m.needsUpdate = true;
+});
 
 // ---------- decks ----------
 const decks = [];
@@ -262,7 +272,40 @@ for (const id of ['start-label', 'start-label-top']) {
   const el = $(id);
   if (el) el.addEventListener('click', (e) => { e.stopPropagation(); start(true); });
 }
-renderer.domElement.addEventListener('click', () => { if (started && !locked && !mobile) { try { renderer.domElement.requestPointerLock(); } catch (e) {} } });
+const adRay = new THREE.Raycaster();
+const adNdc = new THREE.Vector2();
+let lastAdOpen = 0;
+function screenToNdc(clientX, clientY) {
+  const r = renderer.domElement.getBoundingClientRect();
+  return { x: ((clientX - r.left) / Math.max(1, r.width)) * 2 - 1, y: -((clientY - r.top) / Math.max(1, r.height)) * 2 + 1 };
+}
+function hitPoster(ndcX, ndcY, maxD = 4.8) {
+  if (!cur || !cur.adHits || !cur.adHits.length) return null;
+  adNdc.set(ndcX, ndcY);
+  adRay.setFromCamera(adNdc, camera);
+  const hits = adRay.intersectObjects(cur.adHits, false);
+  const h = hits[0];
+  if (!h || h.distance > maxD) return null;
+  return h;
+}
+function openAdboard() {
+  const now = performance.now();
+  if (now - lastAdOpen < 400) return false;
+  lastAdOpen = now;
+  const w = window.open(AD_URL, '_blank', 'noopener,noreferrer');
+  if (w) try { w.opener = null; } catch (e) {}
+  if (document.pointerLockElement) document.exitPointerLock();
+  return true;
+}
+function onViewClick(e) {
+  if (!started) return;
+  if (mobile) return;
+  const aimed = locked ? hitPoster(0, 0) : hitPoster(...Object.values(screenToNdc(e.clientX, e.clientY)));
+  if (aimed) { openAdboard(); return; }
+  if (!locked) { try { renderer.domElement.requestPointerLock(); } catch (err) {} }
+}
+renderer.domElement.addEventListener('click', onViewClick);
+
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; });
 addEventListener('mousemove', (e) => {
   if (!locked || mobile) return;
@@ -325,6 +368,7 @@ $('help-sheet') && $('help-sheet').addEventListener('click', (e) => {
 // ---------- touch controls (mobile mode) ----------
 const joy = { x: 0, y: 0, len: 0, active: false, id: null };
 const look = { id: null, x: 0, y: 0 };
+const pointerTap = new Map();
 const JOY_R = 62;
 function joyCenter() {
   const el = $('joy'); const r = el.getBoundingClientRect();
@@ -347,6 +391,7 @@ function isCtl(el) { return el && el.closest && el.closest('.mbtn, .switch, #hel
 function onPtrDown(e) {
   if (!mobile || !started) return;
   if (isCtl(e.target)) return;
+  pointerTap.set(e.pointerId, { x: e.clientX, y: e.clientY, drag: false });
   if ($('help-sheet') && $('help-sheet').classList.contains('open')) return;
   const x = e.clientX, y = e.clientY, { w } = viewSize();
   const jc = joyCenter();
@@ -365,6 +410,8 @@ function onPtrDown(e) {
 }
 function onPtrMove(e) {
   if (!mobile) return;
+  const tap = pointerTap.get(e.pointerId);
+  if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 14) tap.drag = true;
   if (e.pointerId === joy.id) {
     const jc = joyCenter(); setJoyFrom(jc.x, jc.y, e.clientX, e.clientY, jc.rad); e.preventDefault();
   } else if (e.pointerId === look.id) {
@@ -378,6 +425,12 @@ function onPtrMove(e) {
 function onPtrUp(e) {
   if (e.pointerId === joy.id) resetJoy();
   if (e.pointerId === look.id) look.id = null;
+  const tap = pointerTap.get(e.pointerId);
+  pointerTap.delete(e.pointerId);
+  if (mobile && started && tap && !tap.drag && !isCtl(e.target)) {
+    const ndc = screenToNdc(e.clientX, e.clientY);
+    if (hitPoster(ndc.x, ndc.y)) openAdboard();
+  }
 }
 const ptrOpts = { passive: false };
 addEventListener('pointerdown', onPtrDown, ptrOpts);
@@ -559,6 +612,12 @@ function updateHUD() {
     lb.classList.toggle('ready', !!lr);
     if ($('btn-up')) $('btn-up').style.visibility = (lr && player.deck < NUM_DECKS - 1) || !lr ? 'visible' : 'hidden';
     if ($('btn-down')) $('btn-down').style.visibility = (lr && player.deck > 0) || !lr ? 'visible' : 'hidden';
+  }
+  const adEl = $('ad-hint');
+  if (adEl) {
+    const show = started && !!hitPoster(0, 0);
+    adEl.style.display = show ? 'block' : 'none';
+    if (show) adEl.textContent = mobile ? 'Tap to visit Adboard Racer' : 'Click to visit Adboard Racer';
   }
 }
 const typeCol = { computer: '#2f7fc4', quarters: '#b8742e', supply: '#a08a2a', engineering: '#c4492f', mess: '#4f9a4a', medbay: '#bbbbbb', lift: '#20d0d0', bridge: '#6b8fd8', dock: '#4aa8e8', reactor: '#2ee0d0', cryo: '#8ec8ff' };
@@ -863,7 +922,20 @@ window.game = {
     const tz = alongX ? c.z + rowOff : c.z + 5.5;
     player.yaw = Math.atan2(-(tx - player.x), -(tz - player.z)); player.lastTile = -1; return r.name;
   },
+  get posters() { return [0, 1, 2].flatMap((d) => (getDeck(d).adPosters || []).map((p) => ({ ...p, deck: d }))); },
+  posterView(deck = 0, n = 0) {
+    const list = getDeck(deck).adPosters || [];
+    const p = list[n % list.length]; if (!p) return null;
+    setDeck(deck);
+    player.x = p.x + p.nx * 2.35; player.z = p.z + p.nz * 2.35; player.pitch = 0.08;
+    collide(player);
+    player.yaw = Math.atan2(-((p.x) - player.x), -((p.z) - player.z));
+    player.lastTile = -1;
+    return { ...p, deck, i: n % list.length, label: 'Corridor ' + p.corr };
+  },
+  aimedPoster() { return hitPoster(0, 0); },
   blockedAt(x, z) {
+
     const p = { x, z }; const ox = x, oz = z; collide(p);
     return { x: p.x, z: p.z, moved: Math.hypot(p.x - ox, p.z - oz) > 0.001, dx: p.x - ox, dz: p.z - oz };
   },

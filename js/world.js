@@ -125,6 +125,55 @@ export function buildDeck(D, mats, screensCount) {
     }
   }
 
+  // ---------- Adboard Racer posters: reserve 2–3 lit corridor walls, well apart ----------
+  const adFace = new Set();
+  const adSites = [];
+  {
+    const doorSet = new Set(D.doors.map((dr) => I(dr.x, dr.y)));
+    const nearDoor = (tx, ty) => {
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) if (doorSet.has(I(tx + ox, ty + oy))) return true;
+      return false;
+    };
+    const nearLift = (tx, ty) => LIFTS.some(([lx, ly]) => Math.abs(tx - lx) + Math.abs(ty - ly) <= 3);
+    const cands = [];
+    for (let ty = 1; ty < H - 1; ty++) for (let tx = 1; tx < W - 1; tx++) {
+      if (g(tx, ty) !== CORR) continue;
+      if ((tx + ty) % 2 !== 0) continue; // only tiles that already have a ceiling light
+      if (D.openCount(tx, ty) !== 2) continue; // skip junctions (way signs) and dead-ends (hatches)
+      if (nearDoor(tx, ty) || nearLift(tx, ty)) continue;
+      for (let d = 0; d < 4; d++) {
+        if (isOpen(tx + DIRS[d][0], ty + DIRS[d][1])) continue;
+        if (win.has(I(tx, ty) * 4 + d)) continue;
+        cands.push({ tx, ty, d, x: (tx + 0.5) * S, z: (ty + 0.5) * S });
+      }
+    }
+    const byTile = new Map();
+    for (const c of cands) {
+      const k = I(c.tx, c.ty);
+      if (!byTile.has(k) || c.d < byTile.get(k).d) byTile.set(k, c);
+    }
+    const uniq = [...byTile.values()];
+    const anchors = [
+      { x: (12 + D.deck * 5) * S, z: (16 + D.deck * 4) * S },
+      { x: (36 - D.deck * 3) * S, z: (22 + D.deck * 5) * S },
+      { x: (20 + D.deck * 3) * S, z: (36 - D.deck * 4) * S }
+    ];
+    const chosen = [];
+    for (const a of anchors) {
+      let best = null, bd = 1e9;
+      for (const c of uniq) {
+        if (chosen.some((p) => Math.hypot(c.x - p.x, c.z - p.z) < 36)) continue;
+        const d = Math.hypot(c.x - a.x, c.z - a.z);
+        if (d < bd) { bd = d; best = c; }
+      }
+      if (best) chosen.push(best);
+    }
+    for (const c of chosen) {
+      adFace.add(c.tx + ',' + c.ty + ',' + c.d);
+      adSites.push(c);
+    }
+  }
+
   // ---------- tiles: floor, ceiling, walls ----------
   for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
     const t = g(tx, ty); B.tx = tx; B.ty = ty;
@@ -210,28 +259,40 @@ export function buildDeck(D, mats, screensCount) {
         for (const u of [-0.75, 0.75]) lbox(f, 'darkMetal', u, 1.0, 0.16, 0.04, 0.05, 0.3);
         if (!isWin) {
           const rr = R();
+          const reserved = adFace.has(tx + ',' + ty + ',' + d);
           if (rr < 0.28) { // electrical cabinet
             const u = (R() - 0.5) * 1.6;
-            lbox(f, 'cabinet', u, 0.85, 0.12, 0.7, 1.3, 0.24);
-            lbox(f, R() < 0.5 ? 'ledG' : 'ledR', u + 0.22, 1.35, 0.25, 0.05, 0.05, 0.02);
-            lbox(f, 'ledA', u + 0.12, 1.35, 0.25, 0.05, 0.05, 0.02);
+            const led = R() < 0.5 ? 'ledG' : 'ledR';
+            if (!reserved) {
+              lbox(f, 'cabinet', u, 0.85, 0.12, 0.7, 1.3, 0.24);
+              lbox(f, led, u + 0.22, 1.35, 0.25, 0.05, 0.05, 0.02);
+              lbox(f, 'ledA', u + 0.12, 1.35, 0.25, 0.05, 0.05, 0.02);
+            }
           } else if (rr < 0.4) { // tall service unit
             const u = (R() - 0.5) * 1.4;
-            lbox(f, 'cabinet', u, 1.15, 0.14, 0.8, 2.1, 0.28);
-            lbox(f, 'darkMetal', u, 1.6, 0.29, 0.5, 0.3, 0.02);
+            if (!reserved) {
+              lbox(f, 'cabinet', u, 1.15, 0.14, 0.8, 2.1, 0.28);
+              lbox(f, 'darkMetal', u, 1.6, 0.29, 0.5, 0.3, 0.02);
+            }
           } else if (rr < 0.48) { // amber wall lamp
-            const p = lbox(f, 'darkMetal', 0.6, 2.25, 0.05, 0.2, 0.26, 0.1);
-            const lp = local(f, 0.6, 2.25, 0.13);
-            amberInst.push({ p: lp, q: f.q });
-            fixture(lp.x, lp.y, lp.z, 0xffa040, 5, R() < 0.2 ? 'flicker' : 'steady');
+            const flicker = R() < 0.2;
+            if (!reserved) {
+              lbox(f, 'darkMetal', 0.6, 2.25, 0.05, 0.2, 0.26, 0.1);
+              const lp = local(f, 0.6, 2.25, 0.13);
+              amberInst.push({ p: lp, q: f.q });
+              fixture(lp.x, lp.y, lp.z, 0xffa040, 5, flicker ? 'flicker' : 'steady');
+            }
           } else if (rr < 0.53 && sparks.length < 12) { // damaged panel with sparks
             const u = (R() - 0.5) * 1.2;
-            lbox(f, 'scorch', u, 2.05, 0.03, 0.9, 0.75, 0.05);
-            cyl('cable', local(f, u - 0.2, 2.35, 0.06), local(f, u - 0.05, 1.6, 0.25), 0.025, T_CYL6);
-            cyl('cable', local(f, u + 0.15, 2.3, 0.06), local(f, u + 0.25, 1.75, 0.18), 0.02, T_CYL6);
-            const sp = local(f, u - 0.05, 1.62, 0.25);
-            const fx = fixture(sp.x, sp.y, sp.z, 0xffb060, 0, 'spark');
-            sparks.push({ p: sp, n: f.n.clone(), fx, timer: 0.5 + R() * 3 });
+            const timer = 0.5 + R() * 3;
+            if (!reserved) {
+              lbox(f, 'scorch', u, 2.05, 0.03, 0.9, 0.75, 0.05);
+              cyl('cable', local(f, u - 0.2, 2.35, 0.06), local(f, u - 0.05, 1.6, 0.25), 0.025, T_CYL6);
+              cyl('cable', local(f, u + 0.15, 2.3, 0.06), local(f, u + 0.25, 1.75, 0.18), 0.02, T_CYL6);
+              const sp = local(f, u - 0.05, 1.62, 0.25);
+              const fx = fixture(sp.x, sp.y, sp.z, 0xffb060, 0, 'spark');
+              sparks.push({ p: sp, n: f.n.clone(), fx, timer });
+            }
           }
         }
       }
@@ -930,6 +991,32 @@ export function buildDeck(D, mats, screensCount) {
   mkDoorMesh(doorList.filter((d) => !d.isLift), mats.get('door'));
   mkDoorMesh(doorList.filter((d) => d.isLift), mats.get('liftDoor'));
   const doorMesh = doorMeshes[0];
+  // framed Adboard Racer posters (shared materials, no extra lights)
+  const adHits = [];
+  const adPosters = [];
+  {
+    const PW = 0.7, PH = 1.05, v = 1.58;
+    const frameGeo = new THREE.BoxGeometry(PW + 0.08, PH + 0.08, 0.03);
+    const trimGeo = new THREE.BoxGeometry(PW + 0.016, PH + 0.016, 0.01);
+    const paperGeo = new THREE.PlaneGeometry(PW, PH);
+    for (const site of adSites) {
+      const f = faceFrame(site.tx, site.ty, site.d);
+      const gAd = new THREE.Group();
+      const origin = local(f, 0, v, 0);
+      gAd.position.copy(origin);
+      gAd.quaternion.copy(f.q);
+      const frame = new THREE.Mesh(frameGeo, mats.get('adFrame')); frame.position.z = 0.016;
+      const trim = new THREE.Mesh(trimGeo, mats.get('adTrim')); trim.position.z = 0.032;
+      const paper = new THREE.Mesh(paperGeo, mats.get('adPoster')); paper.position.z = 0.038;
+      frame.userData.adboard = trim.userData.adboard = paper.userData.adboard = true;
+      gAd.add(frame, trim, paper);
+      specials.push(gAd);
+      adHits.push(frame, trim, paper);
+      const corr = String.fromCharCode(65 + Math.floor(site.tx / 10)) + '-' + (Math.floor(site.ty / 10) + 1);
+      adPosters.push({ x: origin.x, y: v, z: origin.z, nx: f.n.x, nz: f.n.z, tx: site.tx, ty: site.ty, d: site.d, corr });
+    }
+  }
+
   for (const a of anim) group.add(a.m);
   for (const m of specials) group.add(m);
   const placeDoor = (dr) => {
@@ -943,5 +1030,5 @@ export function buildDeck(D, mats, screensCount) {
 
   return { D, group, chunkGroups, colliders, fixtures, doors: doorList, doorMesh, doorMeshes, placeDoor, waySigns, ldist, lwho, sparks, beeps, anim, ceilMesh, beaconMesh,
     win, beacons: fixtures.filter((f) => f.mode === 'beacon'), explored: new Uint8Array(W * H),
-    reactors, docks, cryos, specials };
+    reactors, docks, cryos, specials, adPosters, adHits };
 }

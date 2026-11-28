@@ -6,6 +6,7 @@ A first-person walkthrough of a huge, maze-like space station that runs in the b
 
 * 3 decks, each a deterministic 49×49-tile maze (147 m square) with about 32 rooms, loops, dead ends and sliding doors.
 * Lifts: cyan LIFT signs over lift doorways, a glowing light beam over each lift pad, cyan wayfinding signs at about 1 in 4 junctions, and cyan L markers on the map.
+* A few Adboard Racer posters hang on lit corridor walls (2–3 per deck). Look at one and click (or tap) to open https://adboardracer.com/ in a new tab.
 * Set-piece rooms: a Captain's Bridge on Deck 3 (panoramic window, command chair, holographic star map), a Docking Bay on Deck 1 with a parked fighter and a force-field bay door, a Main Reactor on Deck 2 (plus smaller chambers on the other decks), and a Cryo Bay on each deck.
 * Other rooms: computer labs and data centres, crew quarters, supply rooms, engineering bays, mess hall, medical bay, and lifts.
 * Map markers once a room is explored (or with the full map): L lift, D dock, B bridge, R reactor, C cryo.
