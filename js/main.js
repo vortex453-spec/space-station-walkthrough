@@ -612,12 +612,6 @@ function updateHUD() {
     if ($('btn-up')) $('btn-up').style.visibility = (lr && player.deck < NUM_DECKS - 1) || !lr ? 'visible' : 'hidden';
     if ($('btn-down')) $('btn-down').style.visibility = (lr && player.deck > 0) || !lr ? 'visible' : 'hidden';
   }
-  const adEl = $('ad-hint');
-  if (adEl) {
-    const show = started && !!hitPoster(0, 0);
-    adEl.style.display = show ? 'block' : 'none';
-    if (show) adEl.textContent = mobile ? 'Tap to visit Adboard Racer' : 'Click to visit Adboard Racer';
-  }
 }
 const typeCol = { computer: '#2f7fc4', quarters: '#b8742e', supply: '#a08a2a', engineering: '#c4492f', mess: '#4f9a4a', medbay: '#bbbbbb', lift: '#20d0d0', bridge: '#6b8fd8', dock: '#4aa8e8', reactor: '#2ee0d0', cryo: '#8ec8ff' };
 function drawMap() {
