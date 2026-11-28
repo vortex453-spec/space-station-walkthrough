@@ -18,6 +18,6 @@ Footage is cropped from the live walkthrough (corridor lights, bridge holomap an
 1. 0–2 s — corridor walk — *STATION KESTREL*
 2. 2–4 s — captain’s bridge — *Explore a 3D Space Station*
 3. 4–6 s — cryo bay — *Get lost aboard* / *Free, plays in your browser*
-4. 6–8 s — docking bay — *Board Now ▶*
+4. 6–8 s — docking bay — *Board Now ▶*, with *From the makers of Adboard Racer* in smaller type under the button
 
 Live: https://vortex453-spec.github.io/space-station-walkthrough/banners/kestrel-468x60.gif
