@@ -379,20 +379,10 @@ export function buildDeck(D, mats, screensCount) {
     take(['computer'], 4); take(['computer'], 5); take(['computer'], 2);
     take(['cryo'], 3);
   }
-  // free wall height (eye-level band or above fittings) per room type; null = the dressing rolled onto this face blocks it
-  const bannerV = (type, r) => {
-    switch (type) {
-      case 'bridge': return 3.75;
-      case 'dock': return r >= 0.45 ? 2.75 : null;
-      case 'reactor': return 1.7;
-      case 'lift': return 1.3;
-      case 'computer': return 2.95;
-      case 'cryo': return r >= 0.4 ? 1.75 : null;
-      case 'mess': case 'medbay': return 2.95;
-      default: return null;
-    }
-  };
-
+  // wall-mounted props that occupy the eye-level band (cabinets, racks, screens). Used so we can
+  // sit a banner on a *clear* stretch of wall at ~1.7 m instead of wedging it above the furniture.
+  const wallOcc = [];
+  const occupy = (fc, y0, y1) => { if (fc && !fc.win) wallOcc.push({ tx: fc.tx, ty: fc.ty, d: fc.d, y0, y1 }); };
   // ---------- rooms ----------
   const blanketCols = ['blanket0', 'blanket1', 'blanket2'];
   for (const room of D.alive) {
@@ -405,7 +395,6 @@ export function buildDeck(D, mats, screensCount) {
       for (let d = 0; d < 4; d++) { if (isOpen(tx + DIRS[d][0], ty + DIRS[d][1])) continue; faces.push({ tx, ty, d, win: win.has(I(tx, ty) * 4 + d) }); }
     }
     const cx = (x + w / 2) * S, cz = (y + h / 2) * S;
-    const bannerSlot = bannerPlan.get(room.id), bannerCand = [];
     // room lighting
     const thR = roomH(type);
     const lc = { computer: 0xcfe6ff, quarters: 0xffe2bf, supply: 0xf2f2e8, engineering: 0xffd2a0, mess: 0xfff0d8, medbay: 0xf0fbff, lift: 0xdde8ff, bridge: 0xc4dcff, dock: 0xb8d4ff, reactor: 0x70f0ff, cryo: 0xa8e0ff }[type];
@@ -421,8 +410,8 @@ export function buildDeck(D, mats, screensCount) {
       const r = R();
       if (type === 'computer') {
         if (fc.win) { consoleDesk(f, 0, 0.9); continue; }
-        if (r < 0.55) { consoleDesk(f, 0, 1.4); wallScreen(f, 0, 2.3, 1.6, 0.8); }
-        else { for (const u of [-0.95, 0, 0.95]) { lbox(f, 'rack', u, 1.1, 0.42, 0.9, 2.2, 0.8, true); } }
+        if (r < 0.55) { consoleDesk(f, 0, 1.4); wallScreen(f, 0, 2.3, 1.6, 0.8); occupy(fc, 0.0, 2.7); }
+        else { for (const u of [-0.95, 0, 0.95]) { lbox(f, 'rack', u, 1.1, 0.42, 0.9, 2.2, 0.8, true); } occupy(fc, 0.0, 2.2); }
       } else if (type === 'quarters') {
         if (fc.win) { if (r < 0.5) deskSet(f, 0); continue; }
         if (r < 0.45) bunk(f, fc);
@@ -434,31 +423,24 @@ export function buildDeck(D, mats, screensCount) {
       } else if (type === 'engineering') {
         if (!fc.win) { lbox(f, 'cabinet', 0, 1.2, 0.5, 2.6, 2.4, 1.0, true); lbox(f, 'ledG', -0.8, 1.9, 1.01, 0.4, 0.1, 0.02); lbox(f, 'screenK0', 0.4, 1.6, 1.01, 0.9, 0.5, 0.02); for (const v of [2.7, 2.95]) lcylU(f, 'pipeDark', -S / 2, S / 2, v, 0.2, 0.1); }
       } else if (type === 'mess') {
-        if (!fc.win && r < 0.6) { lbox(f, 'cabinet', 0, 0.48, 0.35, 2.8, 0.96, 0.7, true); lbox(f, 'metal', 0, 0.98, 0.37, 2.9, 0.04, 0.74); lbox(f, 'cabinet', 0, 2.2, 0.2, 2.6, 0.7, 0.4); }
+        if (!fc.win && r < 0.6) { lbox(f, 'cabinet', 0, 0.48, 0.35, 2.8, 0.96, 0.7, true); lbox(f, 'metal', 0, 0.98, 0.37, 2.9, 0.04, 0.74); lbox(f, 'cabinet', 0, 2.2, 0.2, 2.6, 0.7, 0.4); occupy(fc, 1.85, 2.55); }
       } else if (type === 'medbay') {
-        if (!fc.win && r < 0.6) { lbox(f, 'metal', 0, 0.45, 0.6, 0.9, 0.1, 2.0, true); lbox(f, 'sheet', 0, 0.55, 0.65, 0.85, 0.12, 1.8); lbox(f, 'pillow', 0, 0.65, 0.1 + 0.2, 0.6, 0.1, 0.3); wallScreen(f, 0.9, 1.8, 0.6, 0.4); }
-        else if (!fc.win) { lbox(f, 'sheet', 0, 1.0, 0.25, 2.2, 2.0, 0.5, true); }
+        if (!fc.win && r < 0.6) { lbox(f, 'metal', 0, 0.45, 0.6, 0.9, 0.1, 2.0, true); lbox(f, 'sheet', 0, 0.55, 0.65, 0.85, 0.12, 1.8); lbox(f, 'pillow', 0, 0.65, 0.1 + 0.2, 0.6, 0.1, 0.3); wallScreen(f, 0.9, 1.8, 0.6, 0.4); occupy(fc, 1.55, 2.05); }
+        else if (!fc.win) { lbox(f, 'sheet', 0, 1.0, 0.25, 2.2, 2.0, 0.5, true); occupy(fc, 0.0, 2.0); }
       } else if (type === 'lift') {
         if (!fc.win) { lbox(f, 'liftTrim', 0, 0.1, 0.03, S, 0.08, 0.06); lbox(f, 'liftTrim', 0, 2.75, 0.03, S, 0.06, 0.06); }
       } else if (type === 'bridge') {
-        if (!fc.win) { consoleDesk(f, 0, 1.4); wallScreen(f, 0, 2.35, 2.0, 1.0); }
+        if (!fc.win) { consoleDesk(f, 0, 1.4); wallScreen(f, 0, 2.35, 2.0, 1.0); occupy(fc, 1.85, 2.85); }
       } else if (type === 'dock') {
-        if (!fc.win && r < 0.45) { lbox(f, 'cabinet', 0, 1.1, 0.3, 2.2, 2.0, 0.55, true); }
+        if (!fc.win && r < 0.45) { lbox(f, 'cabinet', 0, 1.1, 0.3, 2.2, 2.0, 0.55, true); occupy(fc, 0.1, 2.1); }
       } else if (type === 'reactor') {
         if (!fc.win) {
           lplane(f, 'warnHolo', 0, Math.min(2.7, thR - 0.8), 0.06, 1.6, 0.7);
           for (const v of [3.4, 4.1]) lcylU(f, 'pipeDark', -S / 2, S / 2, Math.min(v, thR - 0.3), 0.18, 0.1);
         }
       } else if (type === 'cryo') {
-        if (!fc.win && r < 0.4) wallScreen(f, 0, 2.4, 1.2, 0.55);
+        if (!fc.win && r < 0.4) { wallScreen(f, 0, 2.4, 1.2, 0.55); occupy(fc, 2.12, 2.68); }
       }
-      if (bannerSlot && !fc.win) { const bv = bannerV(type, r); if (bv != null) bannerCand.push({ fc, f, v: bv }); }
-    }
-    if (bannerSlot && bannerCand.length) { // the clean wall farthest from the room's first door: seen on the way in
-      const dr0 = room.doors[0], dx0 = (dr0.x + 0.5) * S, dz0 = (dr0.y + 0.5) * S;
-      let best = null, bd = -1;
-      for (const c of bannerCand) { const p = local(c.f, 0, 0, 0); const dd = Math.hypot(p.x - dx0, p.z - dz0); if (dd > bd) { bd = dd; best = c; } }
-      adSlots.push(makeBannerSite(best.f, best.v, bannerSlot, room));
     }
     B.tx = x + (w >> 1); B.ty = y + (h >> 1);
     // centre pieces
@@ -513,13 +495,169 @@ export function buildDeck(D, mats, screensCount) {
       buildCryo(room);
     }
   }
+  placeRoomBanners();
 
-  // A banner site = bezel + 468x60 screen (+ accent strip). Hidden until the feed fills its slot.
-  function makeBannerSite(f, v, slot, room) {
+  // 468x60 banners: centred on a clear wall span (not a single corner tile), eye-level when the wall is open, otherwise raised above props.
+  function bannerBlocked(wx, wz, nx, nz, rx, rz, halfW, depth) {
+    const x0 = Math.min(wx, wx + nx * depth) - Math.abs(rx) * halfW - 0.1;
+    const x1 = Math.max(wx, wx + nx * depth) + Math.abs(rx) * halfW + 0.1;
+    const z0 = Math.min(wz, wz + nz * depth) - Math.abs(rz) * halfW - 0.1;
+    const z1 = Math.max(wz, wz + nz * depth) + Math.abs(rz) * halfW + 0.1;
+    let nearest = 1e9;
+    for (let ty = Math.floor(z0 / S); ty <= Math.floor(z1 / S); ty++)
+      for (let tx = Math.floor(x0 / S); tx <= Math.floor(x1 / S); tx++) {
+        if (tx < 0 || ty < 0 || tx >= W || ty >= H) continue;
+        for (const b of colliders[I(tx, ty)]) {
+          if (b.maxx < x0 || b.minx > x1 || b.maxz < z0 || b.minz > z1) continue;
+          // distance from the wall plane to the nearest point of the box
+          const qx = Math.max(b.minx, Math.min(wx, b.maxx));
+          const qz = Math.max(b.minz, Math.min(wz, b.maxz));
+          const along = (qx - wx) * nx + (qz - wz) * nz;
+          if (along > 0.05 && along < nearest) nearest = along;
+        }
+      }
+    return nearest;
+  }
+  function bannerDesiredWidth(room, spanLen) {
+    const type = room.type;
+    let want = 4.8;
+    if (type === 'lift') want = 2.6;
+    else if (type === 'computer' || type === 'mess' || type === 'medbay') want = 4.4;
+    else if (type === 'cryo') want = 5.4; // cap: must still fit under the 3.4 m ceiling when raised over pods
+    else if (type === 'bridge' || type === 'dock' || type === 'reactor') want = 8.0;
+    return Math.min(want, Math.max(2.15, spanLen - 0.7));
+  }
+  function placeRoomBanners() {
+    for (const room of D.alive) {
+      const slot = bannerPlan.get(room.id); if (!slot) continue;
+      const { x, y, w, h, type } = room;
+      const th = roomH(type);
+      const door = room.doors[0];
+      const dox = door ? (door.x + 0.5) * S : (x + w / 2) * S;
+      const doz = door ? (door.y + 0.5) * S : (y + h / 2) * S;
+      const edges = [
+        { d: 0, tx0: x + w - 1, tx1: x + w - 1, ty0: y, ty1: y + h - 1 }, // east
+        { d: 1, tx0: x, tx1: x, ty0: y, ty1: y + h - 1 },                 // west
+        { d: 2, tx0: x, tx1: x + w - 1, ty0: y + h - 1, ty1: y + h - 1 }, // south
+        { d: 3, tx0: x, tx1: x + w - 1, ty0: y, ty1: y }                  // north
+      ];
+      const spans = [];
+      for (const e of edges) {
+        const vertical = e.tx0 === e.tx1;
+        const n = vertical ? (e.ty1 - e.ty0 + 1) : (e.tx1 - e.tx0 + 1);
+        let run = [];
+        const flush = () => {
+          if (!run.length) return;
+          const a = run[0], b = run[run.length - 1];
+          const [dx, dy] = DIRS[e.d];
+          const wx = vertical ? (a.tx + 0.5) * S + dx * S / 2 : ((a.tx + b.tx + 1) / 2) * S;
+          const wz = vertical ? ((a.ty + b.ty + 1) / 2) * S : (a.ty + 0.5) * S + dy * S / 2;
+          const spanLen = run.length * S;
+          const f = frameAt(wx, wz, e.d);
+          spans.push({ f, wx, wz, spanLen, tiles: run.length, d: e.d, run: run.slice() });
+          run = [];
+        };
+        for (let i = 0; i < n; i++) {
+          const tx = vertical ? e.tx0 : e.tx0 + i, ty = vertical ? e.ty0 + i : e.ty0;
+          const openWall = isOpen(tx + DIRS[e.d][0], ty + DIRS[e.d][1]);
+          const isWin = win.has(I(tx, ty) * 4 + e.d);
+          if (openWall || isWin) flush();
+          else run.push({ tx, ty });
+        }
+        flush();
+      }
+      const eye0 = 1.28, eye1 = 2.12;
+      const tileBusy = (tx, ty, d) => wallOcc.some((o) => o.tx === tx && o.ty === ty && o.d === d && o.y0 < eye1 && o.y1 > eye0);
+      const mkSpan = (tiles, d) => {
+        if (!tiles.length) return null;
+        const vertical = DIRS[d][0] !== 0;
+        const a = tiles[0], b = tiles[tiles.length - 1];
+        const [dx, dy] = DIRS[d];
+        const wx = vertical ? (a.tx + 0.5) * S + dx * S / 2 : ((a.tx + b.tx + 1) / 2) * S;
+        const wz = vertical ? ((a.ty + b.ty + 1) / 2) * S : (a.ty + 0.5) * S + dy * S / 2;
+        return { f: frameAt(wx, wz, d), wx, wz, spanLen: tiles.length * S, tiles: tiles.length, d, clear: true };
+      };
+      const clearSpans = [];
+      for (const sp of spans) {
+        // recover the tile run along this span and split out stretches with no eye-level wall furniture
+        const vertical = DIRS[sp.d][0] !== 0;
+        const tiles = [];
+        // walk from the span endpoints using wx/wz is messy; rebuild from edges below via sp metadata
+        // instead, store tiles on the span
+        if (sp.run) {
+          let run = [];
+          const flushClear = () => {
+            const c = mkSpan(run, sp.d);
+            const minClear = (type === 'computer' || type === 'bridge') ? 5.0 : 2.4;
+            if (c && c.spanLen >= minClear) clearSpans.push(c);
+            run = [];
+          };
+          for (const t of sp.run) {
+            if (tileBusy(t.tx, t.ty, sp.d)) flushClear();
+            else run.push(t);
+          }
+          flushClear();
+        }
+      }
+      const addCand = (list, sp, mode) => {
+        if (sp.spanLen < 2.4) return;
+        let sw = bannerDesiredWidth(room, sp.spanLen), sh = sw * 60 / 468;
+        const nx = sp.f.n.x, nz = sp.f.n.z, rx = sp.f.r.x, rz = sp.f.r.z;
+        const near = bannerBlocked(sp.wx, sp.wz, nx, nz, rx, rz, sw / 2, 6.5);
+        const eye = 1.7;
+        const propTop = ({ computer: 2.22, bridge: 2.85, cryo: 2.42 }[type] || 0);
+        let v = eye, raise = false;
+        // Raise only when the wall itself is clear but mid-room props (cryo pods) would hide an eye-level banner,
+        // or when every wall in a computer/bridge is covered in racks/screens. Never climb over mess/dock cabinets.
+        if (mode === 'raise' && propTop > 0.5) {
+          const maxSh = th - propTop - 0.28;
+          if (maxSh < 0.28) return;
+          if (sh > maxSh) { sh = maxSh; sw = sh * 468 / 60; }
+          v = propTop + sh / 2 + 0.1;
+          raise = true;
+        }
+        const vmax = th - sh / 2 - 0.15, vmin = sh / 2 + 0.85;
+        if (v > vmax) v = vmax;
+        if (v < vmin) v = vmin;
+        if (v > vmax + 0.001 || v < vmin - 0.001) return;
+        const dx = sp.wx - dox, dz = sp.wz - doz;
+        const dist = Math.hypot(dx, dz) || 1;
+        const facing = Math.max(0, -((dx / dist) * nx + (dz / dist) * nz));
+        let score = sp.spanLen * 1.6 + Math.min(dist, 18) * 0.9 + facing * 22;
+        if (dist > 24) score -= (dist - 24) * 2; // huge rooms: prefer a nearer wall you can actually read
+        if (mode === 'clear') score += 40;          // always prefer a clear eye-level stretch
+        if (raise) score -= 30;
+        if (sw < 2.6) score -= 18;
+        if (!raise && near > 3) score += Math.min(near, 8) * 0.4;
+        if (type === 'cryo') {
+          const aisleWall = (room.w >= room.h) ? (sp.d === 0 || sp.d === 1) : (sp.d === 2 || sp.d === 3);
+          if (aisleWall) score += 36; // end of the pod aisle, not hidden behind a row
+        }
+        list.push({ sp, sw, sh, v, raise, near, facing, score, mode });
+      };
+      const cand = [];
+      const wantRaise = (type === 'cryo'); // pods stand in front of the far wall; sit the banner above them
+      if (!wantRaise) {
+        for (const sp of clearSpans) addCand(cand, sp, 'clear');
+      }
+      if (!cand.length && (type === 'computer' || type === 'bridge' || type === 'cryo')) {
+        for (const sp of spans) addCand(cand, sp, 'raise');
+      }
+      if (!cand.length) { // last resort: eye level on the longest stretch, even if furniture is nearby
+        for (const sp of (clearSpans.length ? clearSpans : spans)) addCand(cand, sp, 'eye');
+      }
+      if (!cand.length) continue;
+      cand.sort((a, b) => b.score - a.score);
+      const pick = cand[0];
+      adSlots.push(makeBannerSite(pick.sp.f, pick.v, slot, room, pick.sw));
+    }
+  }
+  function makeBannerSite(f, v, slot, room, sw) {
     const g = new THREE.Group();
     const c = local(f, 0, v, 0);
     g.position.copy(c); g.quaternion.copy(f.q); g.visible = false;
-    const sw = (room.type === 'bridge' || room.type === 'dock' || room.type === 'reactor') ? 2.9 : 2.6, sh = sw * 60 / 468; // big set-piece rooms get the wider (still one-tile) banner
+    if (!(sw > 0)) sw = 4.2;
+    const sh = sw * 60 / 468;
     const bezel = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.08, sh + 0.1, 0.05), mats.get('darkMetal'));
     bezel.position.z = 0.025;
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), mats.ads.slotMat(slot));

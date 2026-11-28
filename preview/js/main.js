@@ -281,7 +281,7 @@ function screenToNdc(clientX, clientY) {
   const r = renderer.domElement.getBoundingClientRect();
   return { x: ((clientX - r.left) / Math.max(1, r.width)) * 2 - 1, y: -((clientY - r.top) / Math.max(1, r.height)) * 2 + 1 };
 }
-function hitPoster(ndcX, ndcY, maxD = 6) {
+function hitPoster(ndcX, ndcY, maxD = 12) {
   if (!cur || !cur.adHits || !cur.adHits.length) return null;
   adNdc.set(ndcX, ndcY);
   adRay.setFromCamera(adNdc, camera);
@@ -972,6 +972,26 @@ window.game = {
     collide(player);
     player.yaw = Math.atan2(-(a.x - player.x), -(a.z - player.z)); player.lastTile = -1;
     return { kind, deck, n, slot: a.slot, room: a.roomName || a.corr, x: a.x, z: a.z, dist: Math.hypot(a.x - player.x, a.z - player.z) };
+  },
+  // stand in the doorway looking into the room (and at its banner, if any)
+  enterView(type, deck = player.deck, look = 'banner', which = 0) {
+    const list = this.find(type, deck);
+    const r = typeof which === 'string' ? list.find((q) => q.name === which || (q.name && q.name.includes(which))) : list[which];
+    if (!r || !r.doors || !r.doors.length) return null;
+    setDeck(deck);
+    const d = r.doors[0];
+    const rcx = (r.x + r.w / 2) * S, rcz = (r.y + r.h / 2) * S;
+    const dcx = (d.x + 0.5) * S, dcz = (d.y + 0.5) * S;
+    let vx = rcx - dcx, vz = rcz - dcz, len = Math.hypot(vx, vz) || 1;
+    player.x = dcx + vx / len * 2.4; player.z = dcz + vz / len * 2.4; player.pitch = 0.04;
+    collide(player);
+    const b = (getDeck(deck).adSlots || []).find((a) => a.roomName === r.name);
+    const tx = (look === 'banner' && b) ? b.x : rcx, tz = (look === 'banner' && b) ? b.z : rcz;
+    const ty = (look === 'banner' && b) ? b.y : 1.7;
+    player.yaw = Math.atan2(-(tx - player.x), -(tz - player.z));
+    player.pitch = Math.max(-0.4, Math.min(0.45, Math.atan2(ty - 1.62, Math.hypot(tx - player.x, tz - player.z)) * 0.85));
+    player.lastTile = -1;
+    return { type, deck, room: r.name, door: [d.x, d.y], banner: b && { slot: b.slot, x: b.x, y: b.y, z: b.z, w: b.w, h: b.h, dist: Math.hypot(b.x - player.x, b.z - player.z) } };
   },
   blockedAt(x, z) {
 
