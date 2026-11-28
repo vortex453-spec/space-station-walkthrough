@@ -832,7 +832,10 @@ export function buildDeck(D, mats, screensCount) {
     B.tx = dr.x; B.ty = dr.y;
     const c = new V3((dr.x + 0.5) * S, 0, (dr.y + 0.5) * S);
     const lat = dr.axis === 'x' ? new V3(0, 0, 1) : new V3(1, 0, 0); // across the opening
-    const pas = dr.axis === 'x' ? new V3(1, 0, 0) : new V3(0, 0, 1);
+    // pas must be lat × UP so makeBasis(lat, UP, pas) is right-handed.
+    // A left-handed basis (axis-x used to set pas = +X) made setFromRotationMatrix
+    // twist the lintel 90°, leaving a bulkhead slab through the middle of the opening.
+    const pas = new V3().crossVectors(lat, UP);
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(lat, UP, pas));
     const OW = 1.6, OH = 2.5, TH = 0.4;
     const liftRoom = dr.rooms.map((r) => D.rooms[r]).find((r) => r.type === 'lift');
@@ -866,7 +869,7 @@ export function buildDeck(D, mats, screensCount) {
       lplane(fIn, 'deckSign' + D.deck, 0, 2.97, TH / 2 + 0.02, 1.4, 0.7);
       B.tx = dr.x; B.ty = dr.y;
     } else {
-      for (const s of [-1, 1]) { const lp = c.clone().addScaledVector(pas, s * (TH / 2 + 0.02)); M.compose(new V3(lp.x, OH + 0.3, lp.z), q, tmpS.set(0.3, 0.08, 0.03)); B.geo('ledG', T_BOX, M); }
+      for (const s of [-1, 1]) { const lp = c.clone().addScaledVector(pas, s * (TH / 2 + 0.02)); M.compose(new V3(lp.x, OH + 0.08, lp.z), q, tmpS.set(0.22, 0.05, 0.03)); B.geo('ledG', T_BOX, M); }
       const special = dr.rooms.map((r) => D.rooms[r]).find((r) => r && ['dock', 'bridge', 'reactor', 'cryo'].includes(r.type));
       if (special) {
         const rc = new V3((special.x + special.w / 2) * S, 0, (special.y + special.h / 2) * S);
