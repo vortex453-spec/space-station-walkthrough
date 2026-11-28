@@ -305,7 +305,30 @@ function onViewClick(e) {
 }
 renderer.domElement.addEventListener('click', onViewClick);
 
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; });
+let lockHintTimer = 0;
+function hideLockHint() {
+  const el = $('lock-hint');
+  if (!el) return;
+  clearTimeout(lockHintTimer);
+  el.style.transition = '';
+  el.classList.remove('show');
+}
+function showLockHint() {
+  if (mobile) return;
+  const el = $('lock-hint');
+  if (!el) return;
+  clearTimeout(lockHintTimer);
+  el.style.transition = 'none';
+  el.classList.add('show');
+  void el.offsetWidth;
+  el.style.transition = '';
+  lockHintTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === renderer.domElement;
+  if (locked && !mobile) showLockHint();
+  else hideLockHint();
+});
 addEventListener('mousemove', (e) => {
   if (!locked || mobile) return;
   player.yaw -= e.movementX * 0.0022; player.pitch -= e.movementY * 0.0022;
