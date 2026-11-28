@@ -139,9 +139,10 @@
       <tr><td>MAP</td><td>Where you've been. Cyan L marks the lifts.</td></tr>
       <tr><td>Full map</td><td>Show the whole deck, not just places you've walked.</td></tr>
       <tr><td>LIFT ▲ ▼</td><td>Ride a lift when you're on the glowing pad. Look for a cyan LIFT sign over the doorway.</td></tr>
-      <tr><td>MUTE</td><td>Sound on / off</td></tr>
+      <tr><td>MUTE</td><td>Sound on / off, including announcements</td></tr>
     </table>
     <label class="toggle" data-no-start><input type="checkbox" id="reveal-map-help" data-no-start> Reveal full map <span>off by default</span></label>
+    <label class="toggle" data-no-start><input type="checkbox" id="announce-on-help" data-no-start> Announcements <span>ship computer</span></label>
     <button type="button" class="switch" id="switch-from-help" data-no-start>Switch to PC version</button>
     <div class="go" id="help-close" data-no-start style="animation:none;cursor:pointer">CLOSE</div>
   </div>
@@ -161,7 +162,7 @@
     <tr><td>E / Q</td><td>Ride a lift up / down: find a doorway with a glowing cyan <b>LIFT</b> sign, then stand on the glowing pad in the light beam. Cyan <b>LIFT →</b> signs at some junctions point the way.</td></tr>
     <tr><td>Tab / N</td><td>Toggle the map of where you've been (off by default). Cyan L marks the lifts.</td></tr>
     <tr><td>F</td><td>Reveal the full deck on the map (off by default).</td></tr>
-    <tr><td>M</td><td>Mute sound</td></tr>
+    <tr><td>M</td><td>Mute sound, including the ship computer</td></tr>
   </table>
   <table id="help-mob">
     <tr><td>Joystick</td><td>Walk — left thumb. Push to the edge to run.</td></tr>
@@ -174,6 +175,7 @@
   <button type="button" class="switch pc-only" id="switch-mob" data-no-start>Switch to mobile version</button>
   <button type="button" class="switch mob-only" id="switch-pc" data-no-start>Switch to PC version</button>
   <label class="toggle" id="reveal-wrap" data-no-start><input type="checkbox" id="reveal-map" data-no-start> Reveal full map <span>off by default · F</span></label>
+  <label class="toggle" id="announce-wrap" data-no-start><input type="checkbox" id="announce-on" data-no-start> Announcements <span>on · ship computer</span></label>
   <div class="go" id="start-label">CLICK TO START</div>
 </div></div>
 <div id="loading">LOADING STATION…</div>

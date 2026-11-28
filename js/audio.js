@@ -1,6 +1,9 @@
 // All sound is synthesized with the Web Audio API.
 export class ShipAudio {
-  constructor() { this.ctx = null; this.muted = false; this.vol = 0.9; }
+  constructor() {
+    this.ctx = null; this.muted = false; this.vol = 0.9;
+    this.pa = {}; this.announceOn = true; this.paPlaying = false;
+  }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -16,6 +19,8 @@ export class ShipAudio {
     const b = this.brown.getChannelData(0); let last = 0;
     for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
     this.startAmbience();
+    this.startBeds();
+    this.loadPA();
   }
   get t() { return this.ctx.currentTime; }
   setMuted(m) { this.muted = m; if (this.master) this.master.gain.setTargetAtTime(m ? 0 : this.vol, this.t, 0.05); }
@@ -123,5 +128,82 @@ export class ShipAudio {
     const ding = ctx.createOscillator(); ding.frequency.value = 1046; const dg = ctx.createGain();
     dg.gain.setValueAtTime(0, t + 1.5); dg.gain.linearRampToValueAtTime(0.15, t + 1.51); dg.gain.exponentialRampToValueAtTime(0.001, t + 2.4);
     ding.connect(dg).connect(this.master); ding.start(t + 1.5); ding.stop(t + 2.5);
+  }
+
+  async loadPA() {
+    const keys = ['chime','hull-breach','asteroid','life-support','black-hole','cryo-temp','reactor','dock-doors','unidentified','stasis','gravity','oxygen','autopilot','fuel','radiation','engineering'];
+    const load = async (key) => {
+      try {
+        const res = await fetch('audio/pa-' + key + '.mp3');
+        if (!res.ok) throw new Error(res.status);
+        const buf = await res.arrayBuffer();
+        if (!this.ctx) return;
+        this.pa[key] = await this.ctx.decodeAudioData(buf.slice(0));
+      } catch (e) { console.warn('PA load failed', key, e); }
+    };
+    await Promise.all(keys.map(load));
+  }
+  playBuf(buf, dest, when = 0, gain = 1) {
+    if (!this.ctx || !buf) return null;
+    const t = this.t + when;
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const g = this.ctx.createGain(); g.gain.value = gain;
+    src.connect(g).connect(dest); src.start(t); return src;
+  }
+  announce(key) {
+    if (!this.ctx) return 0;
+    const voice = this.pa[key], chime = this.pa.chime;
+    if (!voice) { console.warn('PA missing', key); return 0; }
+    const t = this.t;
+    // slight radio/PA colour on top of the already-processed file
+    const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 0.7;
+    const g = this.ctx.createGain(); g.gain.value = 0.85;
+    bp.connect(g).connect(this.master);
+    const chimeDur = chime ? chime.duration : 0.45;
+    if (chime) this.playBuf(chime, this.master, 0, 0.7);
+    this.playBuf(voice, bp, chimeDur * 0.85, 1);
+    this.paPlaying = true;
+    const total = chimeDur * 0.85 + voice.duration + 0.05;
+    setTimeout(() => { this.paPlaying = false; }, total * 1000);
+    return total;
+  }
+  startBeds() {
+    const ctx = this.ctx;
+    this.reactorGain = ctx.createGain(); this.reactorGain.gain.value = 0; this.reactorGain.connect(this.master);
+    const rlp = ctx.createBiquadFilter(); rlp.type = 'lowpass'; rlp.frequency.value = 220; rlp.Q.value = 2; rlp.connect(this.reactorGain);
+    const ro = ctx.createOscillator(); ro.type = 'sawtooth'; ro.frequency.value = 42;
+    const ro2 = ctx.createOscillator(); ro2.type = 'sine'; ro2.frequency.value = 84;
+    const rg = ctx.createGain(); rg.gain.value = 0.22; ro.connect(rg); ro2.connect(rg); rg.connect(rlp);
+    ro.start(); ro2.start();
+    const rn = ctx.createBufferSource(); rn.buffer = this.brown; rn.loop = true;
+    const rnp = ctx.createBiquadFilter(); rnp.type = 'lowpass'; rnp.frequency.value = 180;
+    const rng = ctx.createGain(); rng.gain.value = 0.35; rn.connect(rnp).connect(rng).connect(this.reactorGain); rn.start();
+
+    this.cryoGain = ctx.createGain(); this.cryoGain.gain.value = 0; this.cryoGain.connect(this.master);
+    const tick = () => {
+      if (!this.ctx) return;
+      const t = this.t;
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 52;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.04); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      o.connect(g).connect(this.cryoGain); o.start(t); o.stop(t + 0.3);
+      const blip = ctx.createOscillator(); blip.type = 'sine'; blip.frequency.value = 880;
+      const bg = ctx.createGain(); bg.gain.setValueAtTime(0, t + 0.08); bg.gain.linearRampToValueAtTime(0.18, t + 0.09); bg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      blip.connect(bg).connect(this.cryoGain); blip.start(t + 0.08); blip.stop(t + 0.18);
+      this._cryoTimer = setTimeout(tick, 920);
+    };
+    this._cryoTimer = setTimeout(tick, 400);
+  }
+  setReactorHum(v) { if (this.reactorGain) this.reactorGain.gain.setTargetAtTime(Math.max(0, v) * 0.22, this.t, 0.25); }
+  setCryoBeat(v) { if (this.cryoGain) this.cryoGain.gain.setTargetAtTime(Math.max(0, v) * 0.16, this.t, 0.3); }
+  rumble(dur = 3.2) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = this.t;
+    const n = this.noiseSrc(dur + 0.2, this.brown);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 90; lp.Q.value = 2;
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(28, t); o.frequency.linearRampToValueAtTime(18, t + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.7, t + 0.2); g.gain.linearRampToValueAtTime(0.35, t + dur * 0.5); g.gain.linearRampToValueAtTime(0, t + dur);
+    n.connect(lp).connect(g).connect(this.master);
+    const og = ctx.createGain(); og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(0.35, t + 0.15); og.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(og).connect(this.master); o.start(t); o.stop(t + dur + 0.05);
   }
 }

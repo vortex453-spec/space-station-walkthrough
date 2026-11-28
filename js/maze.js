@@ -44,7 +44,13 @@ export function generateDeck(deck, numDecks, W = 49, H = 49, seedBase = 9001) {
   };
 
   for (const [lx, ly] of LIFTS) addRoom(lx, ly, 3, 3, 'lift');
-  if (deck === numDecks - 1) addRoom(17, 1, 11, 7, 'bridge');
+  // Special set-piece rooms (fixed positions so corridors stay a maze, just with destinations).
+  if (deck === numDecks - 1) addRoom(15, 1, 19, 9, 'bridge'); // Deck 3, north edge, panoramic window
+  if (deck === 0) addRoom(17, 39, 15, 9, 'dock');             // Deck 1, south edge hangar
+  if (deck === 1) addRoom(19, 17, 11, 9, 'reactor');          // Deck 2, large core chamber
+  if (deck === 0) { addRoom(7, 17, 9, 7, 'cryo'); addRoom(33, 7, 7, 7, 'reactor'); }
+  if (deck === 1) addRoom(35, 5, 9, 7, 'cryo');
+  if (deck === 2) { addRoom(5, 17, 9, 7, 'cryo'); addRoom(37, 29, 7, 7, 'reactor'); }
 
   let voids = 0;
   for (let a = 0; a < 400 && voids < 7; a++) {
@@ -52,7 +58,7 @@ export function generateDeck(deck, numDecks, W = 49, H = 49, seedBase = 9001) {
     const x = ri(3, W - 4 - w) | 1, y = ri(3, H - 4 - h) | 1;
     if (free(x, y, w, h)) { addVoid(x, y, w, h); voids++; }
   }
-  for (let a = 0; a < 3000 && rooms.length < 30; a++) {
+  for (let a = 0; a < 3000 && rooms.length < 32; a++) {
     const w = pick([3, 3, 5, 5, 7]), h = pick([3, 3, 5, 5]);
     const x = ri(1, W - 1 - w) | 1, y = ri(1, H - 1 - h) | 1;
     if (free(x, y, w, h)) addRoom(x, y, w, h, null);
@@ -169,6 +175,9 @@ export function generateDeck(deck, numDecks, W = 49, H = 49, seedBase = 9001) {
     r.name = {
       lift: `Lift ${'ABCD'[LIFTS.findIndex((l) => l[0] === r.x && l[1] === r.y)]}`,
       bridge: "Captain's Bridge",
+      dock: 'Docking Bay',
+      reactor: deck === 1 && r.w >= 9 ? 'Main Reactor' : `Reactor Chamber ${D}`,
+      cryo: `Cryo Bay ${D}`,
       computer: `${compNames[(n - 1) % compNames.length]} ${D}-${letters[Math.floor((n - 1) / compNames.length)]}`,
       quarters: `Crew Quarters ${D}${String(n).padStart(2, '0')}`,
       supply: `Supply Room ${letters[n - 1]}`,

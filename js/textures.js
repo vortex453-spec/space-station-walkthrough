@@ -322,3 +322,100 @@ export function beamTex() {
   for (let y = 0; y < 256; y += 16) { g.fillStyle = 'rgba(200,255,255,0.35)'; g.fillRect(0, y, 64, 3); }
   return c;
 }
+
+export function destSign(key) {
+  // wayXDock_R / wayXBridge_L / ...
+  const m = /^wayX([A-Za-z]+)_([LR])$/.exec(key);
+  const title = (m ? m[1] : 'DEST').toUpperCase();
+  const dir = m ? m[2] : 'R';
+  const label = { DOCK: 'DOCKING BAY', BRIDGE: 'BRIDGE', REACTOR: 'REACTOR', CRYO: 'CRYO BAY' }[title] || title;
+  const [c, g] = canvas(512, 196); glowPanel(g, 512, 196);
+  g.fillStyle = '#d8fdff'; g.textBaseline = 'middle';
+  const arrow = (x, y, flip) => { g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); g.fillStyle = '#7ff6ff'; g.beginPath(); g.moveTo(-48, -16); g.lineTo(8, -16); g.lineTo(8, -42); g.lineTo(52, 0); g.lineTo(8, 42); g.lineTo(8, 16); g.lineTo(-48, 16); g.fill(); g.restore(); };
+  const size = label.length > 10 ? 52 : 64;
+  g.font = 'bold ' + size + 'px sans-serif';
+  if (dir === 'R') { g.fillText(label, 36, 100); arrow(455, 98, false); }
+  else { arrow(58, 98, true); g.fillText(label, 120, 100); }
+  return c;
+}
+export function doorSign(type) {
+  const title = { dock: 'DOCKING BAY', bridge: 'BRIDGE', reactor: 'REACTOR', cryo: 'CRYO BAY' }[type] || type.toUpperCase();
+  const sub = { dock: 'HANGAR DECK', bridge: 'COMMAND', reactor: 'RESTRICTED', cryo: 'CREW IN STASIS' }[type] || '';
+  const [c, g] = canvas(512, 196); glowPanel(g, 512, 196);
+  g.fillStyle = '#d8fdff'; g.textBaseline = 'middle'; g.textAlign = 'center';
+  g.font = 'bold ' + (title.length > 10 ? 64 : 84) + 'px sans-serif';
+  g.fillText(title, 256, 88);
+  g.font = 'bold 32px sans-serif'; g.fillStyle = '#7ff6ff'; g.fillText(sub, 256, 148);
+  return c;
+}
+export function forceTex() {
+  const [c, g] = canvas(256, 256);
+  const gr = g.createLinearGradient(0, 0, 256, 0);
+  gr.addColorStop(0, 'rgba(40,200,255,0.05)'); gr.addColorStop(0.5, 'rgba(80,230,255,0.35)'); gr.addColorStop(1, 'rgba(40,200,255,0.05)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 18) {
+    g.fillStyle = `rgba(140,250,255,${0.08 + (x % 36 === 0 ? 0.18 : 0)})`;
+    g.fillRect(x, 0, 3, 256);
+  }
+  for (let y = 0; y < 256; y += 28) { g.fillStyle = 'rgba(180,255,255,0.12)'; g.fillRect(0, y, 256, 2); }
+  return c;
+}
+export function frostTex() {
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = 'rgba(180,220,240,0.18)'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 80; i++) {
+    const x = R() * 256, y = R() * 256, r = 8 + R() * 40;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(230,245,255,0.45)'); gr.addColorStop(1, 'rgba(180,220,240,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  noise(g, 256, 256, 20);
+  return c;
+}
+export function vitalsTex() {
+  const [c, g] = canvas(256, 128);
+  g.fillStyle = '#031016'; g.fillRect(0, 0, 256, 128);
+  g.strokeStyle = '#1a4a55'; g.strokeRect(2, 2, 252, 124);
+  g.strokeStyle = '#40f0a0'; g.lineWidth = 2; g.beginPath();
+  for (let x = 0; x < 256; x++) {
+    let y = 64;
+    const t = (x % 64) / 64;
+    if (t > 0.35 && t < 0.5) y = 64 - Math.sin((t - 0.35) / 0.15 * Math.PI) * 36;
+    if (t > 0.5 && t < 0.58) y = 64 + Math.sin((t - 0.5) / 0.08 * Math.PI) * 18;
+    x ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.stroke();
+  g.fillStyle = '#7ff6ff'; g.font = 'bold 16px monospace'; g.textAlign = 'left';
+  g.fillText('HR  48', 10, 20); g.fillText('TEMP  4.2°C', 140, 20);
+  g.fillText('STASIS OK', 10, 116);
+  return c;
+}
+export function cryoSign() {
+  const [c, g] = canvas(768, 196); glowPanel(g, 768, 196);
+  g.fillStyle = '#d8fdff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 48px sans-serif'; g.fillText('CRYO BAY  —  CREW IN STASIS', 384, 78);
+  g.font = 'bold 32px sans-serif'; g.fillStyle = '#7ff6ff'; g.fillText('JOURNEY DAY  4,127', 384, 138);
+  return c;
+}
+export function warnHolo() {
+  const [c, g] = canvas(512, 196);
+  g.fillStyle = 'rgba(8,4,0,0.85)'; g.fillRect(0, 0, 512, 196);
+  g.strokeStyle = '#ffb020'; g.lineWidth = 8; g.strokeRect(8, 8, 496, 180);
+  g.fillStyle = '#ffb020'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 52px sans-serif'; g.fillText('CAUTION', 256, 70);
+  g.font = 'bold 28px sans-serif'; g.fillText('REACTOR CORE  ·  RESTRICTED', 256, 130);
+  return c;
+}
+export function guideTex() {
+  const [c, g] = canvas(64, 64);
+  const gr = g.createLinearGradient(0, 0, 64, 0);
+  gr.addColorStop(0, '#0a3a40'); gr.addColorStop(0.5, '#7ff6ff'); gr.addColorStop(1, '#0a3a40');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return c;
+}
+export function dockSign() {
+  const [c, g] = canvas(768, 196); glowPanel(g, 768, 196);
+  g.fillStyle = '#d8fdff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 72px sans-serif'; g.fillText('DOCKING BAY', 384, 100);
+  return c;
+}

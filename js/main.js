@@ -66,7 +66,7 @@ function makeMats() {
   const cache = new Map();
   const L = (o) => new THREE.MeshLambertMaterial(o);
   const Bm = (o) => new THREE.MeshBasicMaterial(o);
-  const roomStripe = { computer: '#2f7fc4', quarters: '#b8742e', supply: '#c9a227', engineering: '#c4492f', mess: '#4f9a4a', medbay: '#d8d8d8', lift: '#30e8ff', bridge: '#3b5f9e' };
+  const roomStripe = { computer: '#2f7fc4', quarters: '#b8742e', supply: '#c9a227', engineering: '#c4492f', mess: '#4f9a4a', medbay: '#d8d8d8', lift: '#30e8ff', bridge: '#3b5f9e', dock: '#3aa0d8', reactor: '#20c8c0', cryo: '#6aa8d0' };
   const defs = {
     floorGrate: () => L({ map: TX.tex(TX.floorGrate()) }),
     floorPlate: () => L({ map: TX.tex(TX.floorPlate()) }),
@@ -110,6 +110,26 @@ function makeMats() {
     liftDoor: () => L({ map: TX.tex(TX.liftDoor()), emissive: 0x0a3a44 }),
     liftBeam: () => Bm({ map: TX.tex(TX.beamTex()), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
     liftCore: () => Bm({ map: TX.tex(TX.beamTex()), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+    ceilHangar: () => L({ map: TX.tex(TX.ceilingGrate()), color: 0x8899aa }),
+    ceilBridge: () => L({ map: TX.tex(TX.ceilingGrate()), color: 0x9aa8b8, emissive: 0x203040, emissiveIntensity: 0.15 }),
+    force: () => { const t = TX.tex(TX.forceTex()); t.wrapS = t.wrapT = THREE.RepeatWrapping; return Bm({ map: t, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); },
+    frost: () => Bm({ map: TX.tex(TX.frostTex()), transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, color: 0xd8f4ff, toneMapped: false }),
+    vitals: () => Bm({ map: TX.tex(TX.vitalsTex()), toneMapped: false }),
+    cryoSign: () => Bm({ map: TX.tex(TX.cryoSign()), toneMapped: false }),
+    warnHolo: () => Bm({ map: TX.tex(TX.warnHolo()), transparent: true, opacity: 0.92, toneMapped: false, side: THREE.DoubleSide }),
+    guide: () => Bm({ map: TX.tex(TX.guideTex()), toneMapped: false, color: 0xa8ffff }),
+    dockSign: () => Bm({ map: TX.tex(TX.dockSign()), toneMapped: false }),
+    reactorCore: () => Bm({ color: 0x40e8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+    reactorGlow: () => Bm({ color: 0xb8ffff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+    reactorPulse: () => Bm({ color: 0xe8ffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
+    reactorBase: () => L({ color: 0x1a2a30, emissive: 0x103038, emissiveIntensity: 0.5 }),
+    hangarPad: () => L({ color: 0x3a4248, emissive: 0x152028, emissiveIntensity: 0.2 }),
+    fighterHull: () => L({ color: 0x8a96a2, emissive: 0x1a2830, emissiveIntensity: 0.15 }),
+    canopy: () => Bm({ color: 0x40c8ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }),
+    engineGlow: () => Bm({ color: 0x66f0ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    mist: () => Bm({ color: 0xb8d8f0, transparent: true, opacity: 0.18, depthWrite: false }),
+    sleeper: () => L({ color: 0x7a8490, emissive: 0x1a2430, emissiveIntensity: 0.2 }),
+    cryoShell: () => L({ color: 0x3a4a58, emissive: 0x163044, emissiveIntensity: 0.45 }),
   };
   const mats = {
     get(key) {
@@ -117,10 +137,18 @@ function makeMats() {
       let m;
       if (defs[key]) m = defs[key]();
       else if (key.startsWith('wallCorr')) m = L({ map: TX.tex(TX.wallCorridor(+key.slice(8))) });
-      else if (key.startsWith('wall_')) { const t = key.slice(5); const mp = TX.tex(TX.wallRoom(roomStripe[t] || '#777', t === 'bridge' ? '#7f8a96' : t === 'supply' ? '#9a9a90' : '#aeb1ad')); m = L(t === 'bridge' ? { map: mp, emissive: 0x6080a0, emissiveMap: mp, emissiveIntensity: 0.22 } : { map: mp }); }
+      else if (key.startsWith('wall_')) {
+        const t = key.slice(5);
+        const base = t === 'bridge' ? '#7f8a96' : t === 'supply' ? '#9a9a90' : t === 'dock' ? '#6a7580' : t === 'reactor' ? '#4a555c' : t === 'cryo' ? '#8a9aaa' : '#aeb1ad';
+        const mp = TX.tex(TX.wallRoom(roomStripe[t] || '#777', base));
+        const em = t === 'bridge' ? 0.22 : t === 'reactor' ? 0.18 : t === 'cryo' ? 0.12 : t === 'dock' ? 0.1 : 0;
+        m = em ? L({ map: mp, emissive: t === 'reactor' ? 0x206070 : 0x6080a0, emissiveMap: mp, emissiveIntensity: em }) : L({ map: mp });
+      }
       else if (key.startsWith('screenK')) m = Bm({ map: screens.items[+key.slice(7) % screens.items.length].t });
       else if (key.startsWith('liftSign')) m = Bm({ map: TX.tex(TX.liftSign(key.slice(8))), toneMapped: false });
+      else if (key.startsWith('wayX')) m = Bm({ map: TX.tex(TX.destSign(key)), toneMapped: false });
       else if (key.startsWith('way')) m = Bm({ map: TX.tex(TX.waySign(key[3], key[4])), toneMapped: false });
+      else if (key.startsWith('doorSign_')) m = Bm({ map: TX.tex(TX.doorSign(key.slice(9))), toneMapped: false });
       else if (key.startsWith('crate')) m = L({ map: TX.tex(TX.crate(+key.slice(5))) });
       else if (key.startsWith('poster')) m = Bm({ map: TX.tex(TX.poster(+key.slice(6))), color: 0xbbbbbb });
       else if (key.startsWith('photo')) m = L({ map: TX.tex(TX.photo(+key.slice(5))) });
@@ -136,13 +164,14 @@ function makeMats() {
   return mats;
 }
 const mats = makeMats();
+mats.mobile = mobile;
 
 // ---------- decks ----------
 const decks = [];
 function getDeck(i) {
   if (!decks[i]) {
     const D = generateDeck(i, NUM_DECKS);
-    const W = buildDeck(D, mats, screens.items.length);
+    const W = buildDeck(D, mats, screens.items.length, { mobile });
     W.group.visible = false; scene.add(W.group);
     for (const fx of W.fixtures) if (fx.inst && fx.inst.mesh) fx.inst.mesh.setColorAt(fx.inst.index, fx.inst.color);
     W.ceilMesh && (W.ceilMesh.instanceColor.needsUpdate = true);
@@ -190,6 +219,16 @@ function setReveal(on) {
   if (mapOn) drawMap();
 }
 function toggleReveal() { setReveal(!revealMap); }
+let announceOn = true;
+try { announceOn = localStorage.getItem('kestrel-announcements') !== '0'; } catch (e) {}
+function applyAnnounceUI() {
+  for (const id of ['announce-on', 'announce-on-help']) { const el = $(id); if (el) el.checked = announceOn; }
+}
+function setAnnounce(on) {
+  announceOn = !!on;
+  try { localStorage.setItem('kestrel-announcements', announceOn ? '1' : '0'); } catch (e) {}
+  applyAnnounceUI();
+}
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Space', 'PageUp', 'PageDown'].includes(e.code)) e.preventDefault();
   if (e.code === 'KeyF') { e.preventDefault(); if (!e.repeat) toggleReveal(); return; }
@@ -227,6 +266,7 @@ function start(fromClick) {
   audio.start();
   if (fromClick && mobile) requestFS();
   if (fromClick && !mobile) { try { renderer.domElement.requestPointerLock(); } catch (e) {} }
+  paNext = time + 4 + Math.random() * 4;
 }
 function viewSize() {
   const vv = window.visualViewport;
@@ -247,11 +287,18 @@ $('switch-mob') && $('switch-mob').addEventListener('click', (e) => { e.preventD
 $('switch-pc') && $('switch-pc').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setMode(false); });
 $('switch-from-help') && $('switch-from-help').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setMode(false); });
 applyRevealUI();
+applyAnnounceUI();
 for (const id of ['reveal-map', 'reveal-map-help']) {
   const el = $(id);
   if (!el) continue;
   el.addEventListener('click', (e) => e.stopPropagation());
   el.addEventListener('change', (e) => { e.stopPropagation(); setReveal(el.checked); });
+}
+for (const id of ['announce-on', 'announce-on-help']) {
+  const el = $(id);
+  if (!el) continue;
+  el.addEventListener('click', (e) => e.stopPropagation());
+  el.addEventListener('change', (e) => { e.stopPropagation(); setAnnounce(el.checked); });
 }
 $('help-close') && $('help-close').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); $('help-sheet').classList.remove('open'); });
 $('help-sheet') && $('help-sheet').addEventListener('click', (e) => {
@@ -443,8 +490,9 @@ function levelOf(fx, t) {
 const tmpC = new THREE.Color();
 const cand = [];
 function updateLights(t, dt) {
+  const shakeFlick = asteroidT > 0 ? (hash(Math.floor(t * 22)) > 0.4 ? 1 : 0.12) : 1;
   for (const fx of cur.dyn) {
-    const lv = levelOf(fx, t);
+    const lv = levelOf(fx, t) * (fx.mode === 'beacon' ? 1 : shakeFlick);
     tmpC.copy(fx.inst.color).multiplyScalar(fx.mode === 'beacon' ? 0.15 + lv * 2.5 : lv);
     fx.inst.mesh.setColorAt(fx.inst.index, tmpC);
   }
@@ -455,7 +503,7 @@ function updateLights(t, dt) {
     if (fx.mode === 'spark') fx.level = Math.max(0, fx.level - dt * 6);
     const dx = fx.pos.x - player.x, dz = fx.pos.z - player.z, d2 = dx * dx + dz * dz;
     if (d2 > LIGHT_RANGE) continue;
-    const lv = levelOf(fx, t); const e = fx.intensity * lv; if (e < 0.05) continue;
+    const lv = levelOf(fx, t) * (fx.mode === 'beacon' ? 1 : shakeFlick); const e = fx.intensity * lv; if (e < 0.05) continue;
     fx._e = e; fx._s = e / (d2 + 2); cand.push(fx);
   }
   cand.sort((a, b) => b._s - a._s);
@@ -499,7 +547,7 @@ function updateHUD() {
     if ($('btn-down')) $('btn-down').style.visibility = (lr && player.deck > 0) || !lr ? 'visible' : 'hidden';
   }
 }
-const typeCol = { computer: '#2f7fc4', quarters: '#b8742e', supply: '#a08a2a', engineering: '#c4492f', mess: '#4f9a4a', medbay: '#bbbbbb', lift: '#20d0d0', bridge: '#6b8fd8' };
+const typeCol = { computer: '#2f7fc4', quarters: '#b8742e', supply: '#a08a2a', engineering: '#c4492f', mess: '#4f9a4a', medbay: '#bbbbbb', lift: '#20d0d0', bridge: '#6b8fd8', dock: '#4aa8e8', reactor: '#2ee0d0', cryo: '#8ec8ff' };
 function drawMap() {
   const D = cur.D, sz = mapCv.width, sc = sz / D.W;
   mapG.fillStyle = 'rgba(4,10,16,0.85)'; mapG.fillRect(0, 0, sz, sz);
@@ -513,18 +561,22 @@ function drawMap() {
     mapG.fillRect(x * sc, y * sc, sc + 0.5, sc + 0.5);
     mapG.globalAlpha = 1;
   }
-  for (const r of D.alive) if (r.type === 'lift') {
-    const lx = (r.x + 1.5) * sc, ly = (r.y + 1.5) * sc;
-    mapG.fillStyle = 'rgba(48,232,255,0.25)'; mapG.fillRect(r.x * sc, r.y * sc, 3 * sc, 3 * sc);
-    mapG.strokeStyle = '#30e8ff'; mapG.lineWidth = 1.5; mapG.strokeRect(lx - 6, ly - 6, 12, 12);
-    mapG.fillStyle = '#7ff6ff'; mapG.font = 'bold 11px monospace'; mapG.textAlign = 'center'; mapG.textBaseline = 'middle'; mapG.fillText('L', lx, ly + 0.5);
+  const marks = { lift: ['L', '#7ff6ff'], dock: ['D', '#9fd8ff'], bridge: ['B', '#c8dcff'], reactor: ['R', '#7ff6e0'], cryo: ['C', '#b8e0ff'] };
+  for (const r of D.alive) {
+    const mk = marks[r.type]; if (!mk) continue;
+    let vis = revealMap;
+    if (!vis) { for (let y = r.y; y < r.y + r.h && !vis; y++) for (let x = r.x; x < r.x + r.w && !vis; x++) if (cur.explored[D.I(x, y)]) vis = true; }
+    if (!vis) continue;
+    const lx = (r.x + r.w / 2) * sc, ly = (r.y + r.h / 2) * sc;
+    if (r.type === 'lift') { mapG.fillStyle = 'rgba(48,232,255,0.25)'; mapG.fillRect(r.x * sc, r.y * sc, 3 * sc, 3 * sc); mapG.strokeStyle = '#30e8ff'; mapG.lineWidth = 1.5; mapG.strokeRect(lx - 6, ly - 6, 12, 12); }
+    mapG.fillStyle = mk[1]; mapG.font = 'bold 11px monospace'; mapG.textAlign = 'center'; mapG.textBaseline = 'middle'; mapG.fillText(mk[0], lx, ly + 0.5);
     mapG.textAlign = 'left'; mapG.textBaseline = 'alphabetic';
   }
   const px = player.x / S * sc, pz = player.z / S * sc;
   mapG.strokeStyle = 'rgba(255,80,80,0.6)'; mapG.lineWidth = 1; mapG.beginPath(); mapG.arc(px, pz, 8, 0, 7); mapG.stroke();
   mapG.save(); mapG.translate(px, pz); mapG.rotate(-player.yaw);
   mapG.fillStyle = '#ff4040'; mapG.beginPath(); mapG.moveTo(0, -6); mapG.lineTo(4, 4); mapG.lineTo(-4, 4); mapG.fill(); mapG.restore();
-  mapG.fillStyle = '#9fd4ff'; mapG.font = '11px monospace'; mapG.fillText(`DECK ${player.deck + 1} · ${revealMap ? 'full map' : 'explored'} · L = lift`, 6, sz - 6);
+  mapG.fillStyle = '#9fd4ff'; mapG.font = '11px monospace'; mapG.fillText(`DECK ${player.deck + 1} · ${revealMap ? 'full map' : 'explored'} · L lift  D dock  B bridge  R reactor  C cryo`, 6, sz - 6);
 }
 function markExplored() {
   const D = cur.D; const tx = Math.floor(player.x / S), ty = Math.floor(player.z / S);
@@ -557,6 +609,40 @@ function tryLift(dir) {
 
 // ---------- main loop ----------
 const clock = new THREE.Clock();
+const PA_LINES = {
+  'hull-breach': 'Hull breach under repair in section 7.',
+  asteroid: 'Warning. Approaching asteroid belt. Brace for impact.',
+  'life-support': 'Life support systems stable.',
+  'black-hole': 'Onboard computer diverting course away from black hole.',
+  'cryo-temp': 'Cryo bay temperature nominal.',
+  reactor: 'Reactor output at ninety eight percent.',
+  'dock-doors': 'Docking bay doors sealed.',
+  unidentified: 'Long range sensors detect unidentified vessel.',
+  stasis: 'All crew remain in cryogenic stasis. Estimated arrival: nine years.',
+  gravity: 'Gravity plating calibrated to one G.',
+  oxygen: 'Oxygen recyclers operating within normal parameters.',
+  autopilot: 'Autopilot engaged. Bridge is secure.',
+  fuel: 'Fuel reserves sufficient for the remaining voyage.',
+  radiation: 'Unidentified radiation spike has passed. All systems nominal.',
+  engineering: 'Please report any hull anomalies to engineering.',
+};
+const PA_KEYS = Object.keys(PA_LINES);
+let lastPA = null, paNext = 1e9, paLastKey = '', asteroidT = 0;
+function triggerPA(key) {
+  let pick = key;
+  if (!pick) {
+    const opts = PA_KEYS.filter((k) => k !== paLastKey);
+    pick = opts[Math.floor(Math.random() * opts.length)];
+  }
+  const text = PA_LINES[pick];
+  console.log('[PA]', text);
+  lastPA = { key: pick, text, t: time };
+  paLastKey = pick;
+  audio.announce(pick);
+  if (pick === 'asteroid') { asteroidT = 3.8; audio.rumble(3.6); }
+  paNext = time + 60 + Math.random() * 60;
+  return lastPA;
+}
 let time = 0, beepT = 1, chirpT = 2, frames = 0, fpsT = 0, fps = 0, mapT = 0, cullT = 0;
 const fwd = new THREE.Vector3();
 function update(dt) {
@@ -593,11 +679,21 @@ function update(dt) {
       if (player.stepAcc > (run ? 1.05 : 0.78)) { player.stepAcc = 0; audio.step(run); }
     }
   }
-  camera.position.set(player.x, 1.7 + Math.sin(player.bob) * 0.035, player.z);
-  camera.rotation.set(player.pitch, player.yaw, 0);
+  if (asteroidT > 0) asteroidT = Math.max(0, asteroidT - dt);
+  const sh = asteroidT > 0 ? Math.min(1, asteroidT / 1.2) : 0;
+  const sx = sh * 0.08 * Math.sin(time * 37.1), sz = sh * 0.08 * Math.sin(time * 29.7), sy = sh * 0.05 * Math.sin(time * 41.3);
+  camera.position.set(player.x + sx, 1.7 + Math.sin(player.bob) * 0.035 + sy, player.z + sz);
+  camera.rotation.set(player.pitch + sh * 0.03 * Math.sin(time * 23), player.yaw, sh * 0.04 * Math.sin(time * 19));
   space.camera.quaternion.copy(camera.quaternion);
   fwd.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   audio.setListener(player.x, 1.7, player.z, fwd.x, fwd.z);
+  if (started) {
+    let rh = 0, ch = 0;
+    for (const p of (cur.reactors || [])) { const d = Math.hypot(p.x - player.x, p.z - player.z); rh = Math.max(rh, Math.max(0, 1 - d / 16)); }
+    for (const p of (cur.cryos || [])) { const d = Math.hypot(p.x - player.x, p.z - player.z); ch = Math.max(ch, Math.max(0, 1 - d / 12)); }
+    audio.setReactorHum(rh); audio.setCryoBeat(ch);
+    if (announceOn && time >= paNext) triggerPA();
+  }
 
   // doors
   let doorsMoved = false;
@@ -632,8 +728,12 @@ function update(dt) {
     for (const b of cur.beacons) { const d = Math.hypot(b.pos.x - player.x, b.pos.z - player.z); if (d < bd) { bd = d; best = b; } }
     if (best && started) audio.chirp(best.pos);
   }
-  for (const a of cur.anim) { if (a.axis === 'z') a.m.rotation.z += a.spin * dt; else a.m.rotation.y += a.spin * dt; }
+  for (const a of cur.anim) {
+    if (a.axis === 'z') a.m.rotation.z += a.spin * dt; else a.m.rotation.y += a.spin * dt;
+    if (a.pulse && a.m.material) a.m.material.opacity = 0.35 + 0.4 * (0.5 + 0.5 * Math.sin(time * 2.4));
+  }
   { const bm = mats.get('liftBeam').map; bm.offset.y = (bm.offset.y - dt * 0.35) % 1; const cm = mats.get('liftCore').map; if (cm !== bm) cm.offset.y = (cm.offset.y - dt * 0.6) % 1; }
+  { const fm = mats.get('force').map; if (fm) fm.offset.y = (fm.offset.y - dt * 0.18) % 1; }
   updateLights(time, dt);
   if (!mobile || (Math.floor(time * 8) % 2 === 0)) screens.update(dt);
   space.update(dt);
@@ -662,10 +762,12 @@ window.game = {
   find(type, deck = player.deck) { return getDeck(deck).D.alive.filter((r) => r.type === type); },
   toggleMap() { mapOn = !mapOn; $('map').style.display = mapOn ? 'block' : 'none'; if (mapOn) drawMap(); },
   setReveal, toggleReveal, get revealMap() { return revealMap; },
+  setAnnounce, get announceOn() { return announceOn; },
   start: () => start(false),
   get mobile() { return mobile; },
   get joy() { return joy; },
   setMode,
+  triggerPA, get lastPA() { return lastPA; }, get asteroidT() { return asteroidT; },
 
   // test helpers
   spot(kind, deck = player.deck, n = 0) {
@@ -690,7 +792,51 @@ window.game = {
     const cx = (r.x + r.w / 2) * S, cz = (r.y + r.h / 2) * S; const dx = cx - player.x, dz = cz - player.z;
     player.yaw = Math.atan2(-dx, -dz); const l = Math.hypot(dx, dz); player.x += dx / l * back; player.z += dz / l * back; return r.name;
   },
-  bridgeView() { const r = this.find('bridge', 2)[0]; setDeck(2); player.x = r.captainChair.x; player.z = r.captainChair.z - 1.3; player.yaw = 0; player.pitch = 0.05; player.lastTile = -1; },
+  bridgeView(kind = 'chair') {
+    const r = this.find('bridge', 2)[0]; setDeck(2);
+    const look = (x, z) => { player.yaw = Math.atan2(-(x - player.x), -(z - player.z)); };
+    if (kind === 'window') {
+      player.x = r.captainChair.x; player.z = (r.holoCenter ? r.holoCenter.z : r.captainChair.z) - 3.2; player.pitch = 0.06;
+      collide(player); look(r.captainChair.x, r.captainChair.z);
+    } else if (kind === 'holomap' && r.holoCenter) {
+      player.x = r.holoCenter.x + 3.4; player.z = r.holoCenter.z + 0.4; player.pitch = 0.22;
+      collide(player); look(r.holoCenter.x, r.holoCenter.z);
+    } else {
+      player.x = r.captainChair.x; player.z = r.captainChair.z + 3.8; player.pitch = 0.1;
+      collide(player); look(r.holoCenter ? r.holoCenter.x : r.captainChair.x, r.y * S + 1.2);
+    }
+    player.lastTile = -1;
+  },
+  reactorView(deck) {
+    const rooms = (deck == null ? [0, 1, 2] : [deck]).flatMap((d) => this.find('reactor', d).map((r) => [d, r]));
+    const [d, r] = rooms[0]; setDeck(d);
+    const c = r.reactorCenter; player.x = c.x + 0.6; player.z = c.z + (r.w >= 9 ? 5.8 : 4.1); player.pitch = 0.2;
+    collide(player); player.yaw = Math.atan2(-(c.x - player.x), -(c.z - player.z)); player.lastTile = -1;
+    return r.name;
+  },
+  dockView(kind = 'front') {
+    const r = this.find('dock', 0)[0]; setDeck(0); const c = r.fighterCenter;
+    if (kind === 'back') { player.x = c.x + 1.4; player.z = c.z - 6.8; player.pitch = 0.14; collide(player); player.yaw = Math.atan2(-(c.x - player.x), -((c.z - 3.6) - player.z)); }
+    else { player.x = c.x - 6.2; player.z = c.z + 6.2; player.pitch = 0.1; collide(player); player.yaw = Math.atan2(-(c.x - player.x), -((c.z + 1.0) - player.z)); }
+    player.lastTile = -1; return r.name;
+  },
+  cryoView(deck = 0) {
+    const r = this.find('cryo', deck)[0]; setDeck(deck);
+    const c = r.cryoCenter;
+    const alongX = r.w >= r.h;
+    const rowOff = (alongX ? r.h : r.w) * S * 0.28;
+    player.x = alongX ? (r.x * S + 2.3) : (c.x + 1.5);
+    player.z = alongX ? (c.z + 1.6) : (r.y * S + 2.3);
+    player.pitch = 0.08;
+    collide(player);
+    const tx = alongX ? c.x + 5.5 : c.x + rowOff;
+    const tz = alongX ? c.z + rowOff : c.z + 5.5;
+    player.yaw = Math.atan2(-(tx - player.x), -(tz - player.z)); player.lastTile = -1; return r.name;
+  },
+  blockedAt(x, z) {
+    const p = { x, z }; const ox = x, oz = z; collide(p);
+    return { x: p.x, z: p.z, moved: Math.hypot(p.x - ox, p.z - oz) > 0.001, dx: p.x - ox, dz: p.z - oz };
+  },
   beaconView(n = 0) { const b = cur.beacons[n % cur.beacons.length]; const tx = Math.floor(b.pos.x / S), ty = Math.floor(b.pos.z / S); player.x = (tx + 0.5) * S; player.z = (ty + 0.5) * S; const dx = b.pos.x - player.x, dz = b.pos.z - player.z; player.x -= dx * 1.2; player.z -= dz * 1.2; collide(player); player.yaw = Math.atan2(-(b.pos.x - player.x), -(b.pos.z - player.z)); player.pitch = 0.25; player.lastTile = -1; return cur.beacons.length; },
   info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fixtures: cur.fixtures.length, doors: cur.doors.length, sparks: cur.sparks.length, beacons: cur.beacons.length, rooms: cur.D.alive.length, geoms: renderer.info.memory.geometries }; },
   liftSignView(deck = player.deck, n = 0) { const W = getDeck(deck); setDeck(deck); const dr = W.doors.filter((d) => d.isLift)[n]; const r = cur.D.rooms[dr.rooms[0]]; const rc = { x: (r.x + 1.5) * S, z: (r.y + 1.5) * S }; const s = Math.sign((rc.x - dr.c.x) * dr.pas.x + (rc.z - dr.c.z) * dr.pas.z) || 1; player.x = dr.c.x - dr.pas.x * s * 7.5; player.z = dr.c.z - dr.pas.z * s * 7.5; collide(player); player.yaw = Math.atan2(-(dr.c.x - player.x), -(dr.c.z - player.z)); player.pitch = 0.08; player.lastTile = -1; return r.name; },
