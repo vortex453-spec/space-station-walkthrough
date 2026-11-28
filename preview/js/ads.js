@@ -1,5 +1,5 @@
 // Adboard Racer feed + in-world ads (banner slots on room walls, flashing text panels in corridors).
-// Everything here is optional: no ref / bad feed / CORS failures simply mean nothing is shown.
+// A missing or failed feed just means no ads: the ship always loads.
 import * as THREE from '../vendor/three.module.js';
 
 export const N_SLOTS = 5;
@@ -7,7 +7,6 @@ const DEFAULT_BOARD = 'https://adboardracer.com/';
 const FEED_BASE = 'https://adboardracer.com/api/ship-ads';
 const REFRESH_MS = 60000;      // refresh every 60 s (+ a little jitter)
 const MAX_FLASH = 24;
-const PROXY = (u) => 'https://wsrv.nl/?n=-1&url=' + encodeURIComponent(u); // CORS-enabled image fallback
 
 export const httpUrl = (u) => {
   if (typeof u !== 'string' || u.length > 2048) return null;
@@ -101,9 +100,11 @@ export class AdManager {
     const ref = (params.get('ref') || '').trim();
     this.ref = /^\d{1,12}$/.test(ref) ? ref : null;
     const override = params.get('feed');
-    this.feedUrl = override ? httpUrl(override) : (this.ref ? `${FEED_BASE}?ref=${this.ref}` : null);
-    this.useProxy = params.get('proxy') !== '0';
-    this.status = { feed: this.feedUrl ? 'pending' : 'off', feedUrl: this.feedUrl, ref: this.ref, fetches: 0, slots: {}, flashing: 0 };
+    // honour &feed= even with no ref; otherwise always hit the default endpoint (with or without ?ref=)
+    this.feedUrl = override ? httpUrl(override) : (this.ref ? `${FEED_BASE}?ref=${encodeURIComponent(this.ref)}` : FEED_BASE);
+    this.status = { feed: this.feedUrl ? 'pending' : 'off', feedUrl: this.feedUrl, ref: this.ref, fetches: 0, slots: {}, flashing: 0, retried: false };
+    this.retryFromFail = false;
+    this.inFlight = null;
     this.mats = Array.from({ length: N_SLOTS + 1 }, () => new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
     this.blank = new THREE.MeshBasicMaterial({ color: 0x101820, toneMapped: false });
     this.halo = haloTexture();
@@ -137,12 +138,25 @@ export class AdManager {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => { if (document.hidden) this.schedule(); else this.fetchFeed(); }, REFRESH_MS + Math.random() * 15000);
   }
-  async fetchFeed() {
-    this.lastFetch = performance.now(); this.status.fetches++;
+  fetchFeed(opts = {}) {
+    if (this.inFlight) return this.inFlight;
+    this.inFlight = this._fetchFeed(opts).finally(() => { this.inFlight = null; });
+    return this.inFlight;
+  }
+  async _fetchFeed(opts = {}) {
+    const reason = opts.reason || 'refresh';
+    if (reason !== 'image-fail') this.retryFromFail = false;
+    this.lastFetch = performance.now(); this.status.fetches++; this.status.retried = this.retryFromFail;
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const to = setTimeout(() => ctl && ctl.abort(), 9000);
     try {
-      const res = await fetch(this.feedUrl, { mode: 'cors', credentials: 'omit', signal: ctl ? ctl.signal : undefined });
+      let url = this.feedUrl;
+      const init = { mode: 'cors', credentials: 'omit', signal: ctl ? ctl.signal : undefined };
+      if (reason === 'image-fail') {
+        init.cache = 'no-store';
+        try { const u = new URL(url); u.searchParams.set('_', String(Date.now())); url = u.href; } catch (e) {}
+      }
+      const res = await fetch(url, init);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       this.ingest(data);
@@ -150,6 +164,12 @@ export class AdManager {
     } catch (e) {
       this.status.feed = 'error: ' + (e && e.message ? e.message : e); // keep whatever we already had
     } finally { clearTimeout(to); this.schedule(); }
+  }
+  // one extra feed fetch if a slot image fails or redirects (the new v= cache-busts the image URL)
+  onImageFail() {
+    if (this.retryFromFail || !this.feedUrl) return;
+    this.retryFromFail = true; this.status.retried = true;
+    this.fetchFeed({ reason: 'image-fail' });
   }
 
   ingest(data) {
@@ -160,15 +180,10 @@ export class AdManager {
       if (!s || typeof s !== 'object' || !s.source) continue;
       const n = Math.floor(+s.slot);
       if (!(n >= 1 && n <= N_SLOTS)) continue;
-      const img = httpUrl(s.img); // mode:'frame' slots are only used if they also carry a plain img
+      // mode:'frame' slots are used only when they also carry a proxied img; skip if img is null
+      const img = httpUrl(s.img);
       if (!img) continue;
-      want[n] = { img, link: httpUrl(s.link), mode: s.mode };
-    }
-    if (!rawSlots.length) { // older / partial feeds: rebuild from ref.banners + admin_banner
-      const rb = data.ref && Array.isArray(data.ref.banners) ? data.ref.banners : [];
-      for (const b of rb) { const n = Math.floor(+(b && b.slot)); const img = b && httpUrl(b.img); if (n >= 1 && n <= N_SLOTS && img) want[n] = { img, link: httpUrl(b.link) }; }
-      const ab = data.admin_banner;
-      if (ab && ab.mode === 'image' && httpUrl(ab.img)) for (let n = 1; n <= N_SLOTS; n++) if (!want[n]) want[n] = { img: httpUrl(ab.img), link: httpUrl(ab.link) };
+      want[n] = { img, link: httpUrl(s.link), mode: s.mode }; // never fall back to ref.banners[].img (upstream, no CORS)
     }
     this.desired = want;
     const fl = [];
@@ -202,24 +217,26 @@ export class AdManager {
     this.live[n] = null; this.mats[n].map = null; this.mats[n].needsUpdate = true; this.status.slots[n] = 'empty';
     this.syncSites();
   }
-  loadImage(src) {
-    return new Promise((resolve, reject) => {
-      const im = new Image();
-      im.crossOrigin = 'anonymous'; im.decoding = 'async';
-      const t = setTimeout(() => { im.onload = im.onerror = null; im.remove(); reject(new Error('timeout')); }, 15000);
-      im.onload = () => { clearTimeout(t); if (im.naturalWidth > 0 && im.naturalWidth <= 4096) resolve(im); else reject(new Error('bad size')); };
-      im.onerror = () => { clearTimeout(t); im.remove(); reject(new Error('load/CORS')); };
-      this.pool.appendChild(im);
-      im.src = src;
-    });
+  // fetch the proxied image ourselves so we can see redirects and the real content-type
+  // (the /api/ship-img URLs have no .gif/.png extension).
+  async fetchImageBytes(src) {
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const to = setTimeout(() => ctl && ctl.abort(), 15000);
+    try {
+      const res = await fetch(src, { mode: 'cors', credentials: 'omit', redirect: 'follow', signal: ctl ? ctl.signal : undefined });
+      if (res.redirected) throw Object.assign(new Error('redirect'), { kind: 'redirect' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const typ = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (typ && typ !== 'application/octet-stream' && !typ.startsWith('image/')) throw new Error('not an image');
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength < 16 || buf.byteLength > 3 * 1024 * 1024) throw new Error('bad size');
+      const u8 = new Uint8Array(buf);
+      const isGif = typ === 'image/gif' || (u8[0] === 0x47 && u8[1] === 0x49 && u8[2] === 0x46);
+      return { buf, typ: typ || (isGif ? 'image/gif' : 'image/png'), isGif };
+    } finally { clearTimeout(to); }
   }
-  // Animated GIFs: decode the frames ourselves (WebCodecs ImageDecoder) so they animate on the wall texture.
-  async decodeGif(src) {
-    const res = await fetch(src, { mode: 'cors', credentials: 'omit' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength > 3 * 1024 * 1024) throw new Error('gif too large');
-    const dec = new ImageDecoder({ data: buf, type: 'image/gif' });
+  async decodeGifBuffer(buf, typ = 'image/gif') {
+    const dec = new ImageDecoder({ data: buf, type: typ || 'image/gif' });
     await dec.tracks.ready;
     const count = Math.min(dec.tracks.selectedTrack.frameCount || 1, 120);
     const frames = []; let total = 0;
@@ -232,37 +249,64 @@ export class AdManager {
     dec.close();
     return { frames, total };
   }
+  async bitmapFromBuffer(buf, typ) {
+    const blob = new Blob([buf], { type: typ || 'image/png' });
+    try { return await createImageBitmap(blob); } catch (e) {}
+    const url = URL.createObjectURL(blob);
+    try {
+      const im = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.crossOrigin = 'anonymous'; el.decoding = 'async';
+        const t = setTimeout(() => { el.onload = el.onerror = null; reject(new Error('timeout')); }, 15000);
+        el.onload = () => { clearTimeout(t); if (el.naturalWidth > 0 && el.naturalWidth <= 4096) resolve(el); else reject(new Error('bad size')); };
+        el.onerror = () => { clearTimeout(t); reject(new Error('load')); };
+        el.src = url;
+      });
+      return im;
+    } finally { URL.revokeObjectURL(url); }
+  }
   async loadSlot(n, want) {
     const tok = ++this.tok[n];
     this.status.slots[n] = 'loading';
-    const isGif = /\.gif(?:[?#]|$)/i.test(want.img);
-    const chain = async (fn) => {
-      try { return { m: await fn(want.img), via: 'direct' }; } catch (e) {}
-      if (this.useProxy) { try { return { m: await fn(PROXY(want.img)), via: 'proxy' }; } catch (e) {} }
-      return null;
-    };
-    let r = null, mode = 'static';
-    if (isGif && typeof ImageDecoder !== 'undefined') { r = await chain((u) => this.decodeGif(u)); if (r) mode = 'frames'; }
-    if (!r) { r = await chain((u) => this.loadImage(u)); if (r && isGif) mode = 'img-anim'; }
-    if (tok !== this.tok[n]) { if (r) { if (r.m.frames) r.m.frames.forEach((f) => f.bmp.close()); else r.m.remove(); } return; } // superseded
-    if (!r) { this.status.slots[n] = 'failed (skipped)'; this.dropSlotKeep(n); return; }
+    let got = null, mode = 'static', payload = null, failKind = null;
+    try {
+      got = await this.fetchImageBytes(want.img);
+      if (got.isGif && typeof ImageDecoder !== 'undefined') {
+        try { payload = await this.decodeGifBuffer(got.buf, got.typ); mode = 'frames'; } catch (e) { payload = null; }
+      }
+      if (!payload) { payload = await this.bitmapFromBuffer(got.buf, got.typ); mode = 'static'; }
+    } catch (e) { failKind = e && e.kind === 'redirect' ? 'redirect' : 'failed'; }
+    if (tok !== this.tok[n]) {
+      if (payload && payload.frames) payload.frames.forEach((f) => f.bmp.close());
+      else if (payload && payload.close) try { payload.close(); } catch (e) {}
+      return;
+    }
+    if (!payload) {
+      this.status.slots[n] = (failKind || 'failed') + ' (skipped)';
+      this.dropSlotKeep(n);
+      this.onImageFail();
+      return;
+    }
     const cw = 468, ch = 60;
     const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
     const ctx = canvas.getContext('2d', { willReadFrequently: false });
-    const first = mode === 'frames' ? r.m.frames[0].bmp : r.m;
-    try { ctx.drawImage(first, 0, 0, cw, ch); ctx.getImageData(0, 0, 1, 1); } // throws if tainted
-    catch (e) { this.status.slots[n] = 'tainted (skipped)'; this.dropSlotKeep(n); return; }
+    const first = mode === 'frames' ? payload.frames[0].bmp : payload;
+    try { ctx.drawImage(first, 0, 0, cw, ch); ctx.getImageData(0, 0, 1, 1); }
+    catch (e) {
+      if (payload.frames) payload.frames.forEach((f) => f.bmp.close());
+      this.status.slots[n] = 'tainted (skipped)'; this.dropSlotKeep(n); this.onImageFail(); return;
+    }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = this.mobile ? 2 : 6;
     tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
-    if (mode === 'static') r.m.remove();
     const old = this.live[n];
-    const h = { img: want.img, link: want.link, tex, canvas, ctx, via: r.via, mode, anim: mode !== 'static', el: mode === 'static' ? null : (mode === 'img-anim' ? r.m : null), frames: mode === 'frames' ? r.m.frames : null, total: mode === 'frames' ? r.m.total : 0, t0: performance.now(), idx: 0 };
+    const h = { img: want.img, link: want.link, tex, canvas, ctx, via: 'direct', mode, anim: mode === 'frames', el: null, frames: mode === 'frames' ? payload.frames : null, total: mode === 'frames' ? payload.total : 0, t0: performance.now(), idx: 0 };
     if (h.frames && h.frames.length < 2) h.anim = false;
+    if (mode === 'static' && payload && payload.close) try { payload.close(); } catch (e) {}
     this.live[n] = h;
     this.mats[n].map = tex; this.mats[n].needsUpdate = true;
     if (old) this.freeSlot(old);
-    this.status.slots[n] = 'ok (' + r.via + ', ' + mode + (mode === 'frames' ? ' x' + h.frames.length : '') + ')';
+    this.status.slots[n] = 'ok (direct, ' + mode + (mode === 'frames' ? ' x' + h.frames.length : '') + ')';
     this.syncSites();
   }
   freeSlot(h) { h.tex.dispose(); h.el && h.el.remove(); h.frames && h.frames.forEach((f) => f.bmp.close()); }
