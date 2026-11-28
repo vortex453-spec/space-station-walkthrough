@@ -15,7 +15,7 @@ URL: `preview/?ref=NNNNN[&feed=<url>]`
 ## Where things are
 * 5 banner slots (468x60), same slots on every deck, 10 sites per deck: lifts A–D, plus bridge (deck 3) / docking bay (deck 1) / main reactor (deck 2), reactor chamber, three computer rooms, cryo bay (or mess hall on deck 2).
   Slot 1: hero room + Lift D · slot 2: reactor/mess + Navigation Computers · slot 3: Lift A + Cryo · slot 4: Lift B + Computer Lab · slot 5: Lift C + Data Center.
-  Each banner is centred on a clear stretch of wall at eye level (~1.7 m), not above or behind cabinets or counters; if pods or wall screens cover every wall, the banner is raised above them. Sized to read from the doorway, keeping the 468:60 aspect.
+  Each banner is centred on a clear stretch of wall at eye level (~1.7 m), not above or behind cabinets or counters; if pods or wall screens cover every wall, the banner is raised above them. Sized to read from the doorway, keeping the 468:60 aspect. Cryo bays (preview redesign: 7x3 tiles, low reclined pods in two rows, grated aisle, holographic console at the entrance end) put the banner at eye level on the far end wall of the aisle, never behind the console.
 * `flashing[]` text ads: up to 7 glowing corridor panels per deck, spread over the deck and clear of the posters; ads are dealt round-robin (offset per deck).
 * Clicks (centre-ray when mouse-locked, tap on mobile) open the banner `link` / panel `url` in a new tab (`noopener`). Corridor posters open the board (`ref.share_url`, else `https://adboardracer.com/NNNNN`, else the home page).
 * A "Back to Adboard Racer board NNNNN" link is shown on the start card only when `?ref=` is present.

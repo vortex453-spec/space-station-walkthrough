@@ -142,6 +142,13 @@ function makeMats() {
     bridgeDais: () => { const t = TX.tex(TX.floorPlate()); return L({ map: t, color: 0x6a7888, emissive: 0x1a3040, emissiveMap: t, emissiveIntensity: 0.2 }); },
     holoVol: () => Bm({ color: 0x50d8ff, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
     holoGlow: () => Bm({ color: 0xa0f0ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    floorCryo: () => { const t = TX.tex(TX.floorPlate()); return L({ map: t, color: 0x46566a, emissive: 0x0e2a44, emissiveMap: t, emissiveIntensity: 0.35 }); },
+    cryoMist: () => Bm({ color: 0x5ab0e8, transparent: true, opacity: 0.13, depthWrite: false }),
+    podBase: () => L({ map: TX.tex(TX.podBaseTex()), color: 0xcfd8e2, emissive: 0x0c2a40, emissiveMap: TX.tex(TX.podBaseTex()), emissiveIntensity: 0.35 }),
+    podLid: () => Bm({ map: TX.tex(TX.podLidTex()), color: 0xd8f4ff, transparent: true, opacity: 0.9, toneMapped: false }),
+    cryoGrate: () => L({ map: TX.tex(TX.cryoGrateTex()), emissive: 0x0a4a66, emissiveMap: TX.tex(TX.cryoGrateTex()), emissiveIntensity: 0.9 }),
+    cryoConsole: () => Bm({ map: TX.tex(TX.cryoConsoleTex()), toneMapped: false }),
+    bodyHolo: () => Bm({ map: TX.tex(TX.bodyHoloTex()), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
     podGlow: () => Bm({ color: 0x50e0ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
     flood: () => Bm({ color: 0xf2f8ff, toneMapped: false }),
     strutLight: () => Bm({ color: 0x80f0ff, toneMapped: false }),
@@ -154,7 +161,7 @@ function makeMats() {
       else if (key.startsWith('wallCorr')) m = L({ map: TX.tex(TX.wallCorridor(+key.slice(8))) });
       else if (key.startsWith('wall_')) {
         const t = key.slice(5);
-        const base = t === 'bridge' ? '#7f8a96' : t === 'supply' ? '#9a9a90' : t === 'dock' ? '#6a7580' : t === 'reactor' ? '#4a555c' : t === 'cryo' ? '#8a9aaa' : '#aeb1ad';
+        const base = t === 'bridge' ? '#7f8a96' : t === 'supply' ? '#9a9a90' : t === 'dock' ? '#6a7580' : t === 'reactor' ? '#4a555c' : t === 'cryo' ? '#6a8298' : '#aeb1ad';
         const mp = TX.tex(TX.wallRoom(roomStripe[t] || '#777', base));
         const em = t === 'bridge' ? 0.38 : t === 'reactor' ? 0.18 : t === 'cryo' ? 0.16 : t === 'dock' ? 0.2 : 0;
         const emCol = t === 'reactor' ? 0x206070 : t === 'dock' ? 0x5080a0 : 0x80b0d0;
@@ -972,6 +979,20 @@ window.game = {
     collide(player);
     player.yaw = Math.atan2(-(a.x - player.x), -(a.z - player.z)); player.lastTile = -1;
     return { kind, deck, n, slot: a.slot, room: a.roomName || a.corr, x: a.x, z: a.z, dist: Math.hypot(a.x - player.x, a.z - player.z) };
+  },
+  cam(x, z, yaw, pitch = 0, y) { player.x = x; player.z = z; player.yaw = yaw; player.pitch = pitch; player.lastTile = -1; return [x, z]; },
+  // cryo bay: stand at the control console ('screen' = facing the screen, 'bay' = beside it looking down the pod aisle)
+  consoleView(deck = player.deck, mode = 'screen', which = 0) {
+    const r = this.find('cryo', deck)[which]; if (!r) return null; setDeck(deck);
+    const alongX = r.w >= r.h; const cx = (r.x + r.w / 2) * S, cz = (r.y + r.h / 2) * S;
+    const [dx, dz] = [[1, 0], [-1, 0], [0, 1], [0, -1]][r.consoleD]; const nx = -dx, nz = -dz; // into the room
+    const L = (alongX ? r.w : r.h) * S, Wd = (alongX ? r.h : r.w) * S;
+    const wx = alongX ? cx + dx * L / 2 : cx, wz = alongX ? cz : cz + dz * L / 2;
+    const rx = -dz, rz = dx; // along the wall
+    if (mode === 'screen') { player.x = wx + nx * 2.9; player.z = wz + nz * 2.9; player.yaw = Math.atan2(-(-nx), -(-nz)); player.pitch = -0.2; }
+    else { player.x = wx + nx * 2.0 + rx * 1.7; player.z = wz + nz * 2.0 + rz * 1.7; player.yaw = Math.atan2(-nx, -nz); player.pitch = 0.0; }
+    collide(player); player.lastTile = -1;
+    return { room: r.name, consoleD: r.consoleD, pods: r.podCount, x: player.x, z: player.z };
   },
   // stand in the doorway looking into the room (and at its banner, if any)
   enterView(type, deck = player.deck, look = 'banner', which = 0) {

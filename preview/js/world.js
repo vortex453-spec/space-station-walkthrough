@@ -213,7 +213,7 @@ export function buildDeck(D, mats, screensCount) {
     const room = t === ROOM ? D.rooms[roomOf[I(tx, ty)]] : null;
     const rt = room ? room.type : 'corr';
     const th = roomH(rt);
-    const floorKey = room ? ((rt === 'bridge' || rt === 'dock' || rt === 'reactor') ? 'floorDark' : 'floorPlate') : 'floorGrate';
+    const floorKey = room ? ((rt === 'bridge' || rt === 'dock' || rt === 'reactor') ? 'floorDark' : rt === 'cryo' ? 'floorCryo' : 'floorPlate') : 'floorGrate';
     B.quad(floorKey, new V3(x0, 0, z1), new V3(x1, 0, z1), new V3(x1, 0, z0), new V3(x0, 0, z0), new V3(0, 1, 0));
     const ceilKey = rt === 'dock' ? 'ceilHangar' : rt === 'bridge' ? 'ceilBridge' : room ? 'ceilRoom' : 'ceil';
     B.quad(ceilKey, new V3(x0, th, z0), new V3(x1, th, z0), new V3(x1, th, z1), new V3(x0, th, z1), new V3(0, -1, 0), [0, 0, 2, 0, 2, 2, 0, 2]);
@@ -397,7 +397,7 @@ export function buildDeck(D, mats, screensCount) {
     const cx = (x + w / 2) * S, cz = (y + h / 2) * S;
     // room lighting
     const thR = roomH(type);
-    const lc = { computer: 0xcfe6ff, quarters: 0xffe2bf, supply: 0xf2f2e8, engineering: 0xffd2a0, mess: 0xfff0d8, medbay: 0xf0fbff, lift: 0xdde8ff, bridge: 0xc4dcff, dock: 0xb8d4ff, reactor: 0x70f0ff, cryo: 0xa8e0ff }[type];
+    const lc = { computer: 0xcfe6ff, quarters: 0xffe2bf, supply: 0xf2f2e8, engineering: 0xffd2a0, mess: 0xfff0d8, medbay: 0xf0fbff, lift: 0xdde8ff, bridge: 0xc4dcff, dock: 0xb8d4ff, reactor: 0x70f0ff, cryo: 0x72c4ff }[type];
     for (let ty = y; ty < y + h; ty++) for (let tx = x; tx < x + w; tx++) {
       if ((tx + ty) % 2) continue; B.tx = tx; B.ty = ty;
       if (type === 'bridge' && ty === y) continue;
@@ -439,7 +439,7 @@ export function buildDeck(D, mats, screensCount) {
           for (const v of [3.4, 4.1]) lcylU(f, 'pipeDark', -S / 2, S / 2, Math.min(v, thR - 0.3), 0.18, 0.1);
         }
       } else if (type === 'cryo') {
-        if (!fc.win && r < 0.4) { wallScreen(f, 0, 2.4, 1.2, 0.55); occupy(fc, 2.12, 2.68); }
+        if (!fc.win && r < 0.4 && (w >= h ? (fc.d === 2 || fc.d === 3) : (fc.d === 0 || fc.d === 1))) { wallScreen(f, 0, 2.45, 1.2, 0.5); occupy(fc, 2.2, 2.7); }
       }
     }
     B.tx = x + (w >> 1); B.ty = y + (h >> 1);
@@ -523,7 +523,7 @@ export function buildDeck(D, mats, screensCount) {
     let want = 4.8;
     if (type === 'lift') want = 2.6;
     else if (type === 'computer' || type === 'mess' || type === 'medbay') want = 4.4;
-    else if (type === 'cryo') want = 5.4; // cap: must still fit under the 3.4 m ceiling when raised over pods
+    else if (type === 'cryo') want = 6.0; // low pods leave the end wall clear: big, eye-level, centred on the aisle
     else if (type === 'bridge' || type === 'dock' || type === 'reactor') want = 8.0;
     return Math.min(want, Math.max(2.15, spanLen - 0.7));
   }
@@ -632,15 +632,16 @@ export function buildDeck(D, mats, screensCount) {
         if (type === 'cryo') {
           const aisleWall = (room.w >= room.h) ? (sp.d === 0 || sp.d === 1) : (sp.d === 2 || sp.d === 3);
           if (aisleWall) score += 36; // end of the pod aisle, not hidden behind a row
+          if (sp.d === room.consoleD) score -= 200; // the hologram console stands in front of this end wall
         }
         list.push({ sp, sw, sh, v, raise, near, facing, score, mode });
       };
       const cand = [];
-      const wantRaise = (type === 'cryo'); // pods stand in front of the far wall; sit the banner above them
+      const wantRaise = false; // cryo pods are low and sit on the long walls: the far end wall stays clear at eye level
       if (!wantRaise) {
         for (const sp of clearSpans) addCand(cand, sp, 'clear');
       }
-      if (!cand.length && (type === 'computer' || type === 'bridge' || type === 'cryo')) {
+      if (!cand.length && (type === 'computer' || type === 'bridge')) {
         for (const sp of spans) addCand(cand, sp, 'raise');
       }
       if (!cand.length) { // last resort: eye level on the longest stretch, even if furniture is nearby
@@ -1000,53 +1001,100 @@ export function buildDeck(D, mats, screensCount) {
     const { x, y, w, h } = room; const cx = (x + w / 2) * S, cz = (y + h / 2) * S;
     B.tx = Math.floor(cx / S); B.ty = Math.floor(cz / S);
     const alongX = w >= h;
-    const n = alongX ? Math.max(3, w - 2) : Math.max(3, h - 2);
-    const span = (alongX ? w : h) * S - 2.2;
-    const origin = alongX ? x * S + 1.1 : y * S + 1.1;
-    const places = [];
-    for (let row = 0; row < 2; row++) {
-      const side = row ? 1 : -1;
-      const off = (alongX ? h : w) * S * 0.28 * side;
-      for (let i = 0; i < n; i++) {
-        const t = (i + 0.5) / n;
-        const px = alongX ? (origin + t * span) : (cx + off);
-        const pz = alongX ? (cz + off) : (origin + t * span);
-        const yaw = alongX ? (side > 0 ? Math.PI : 0) : (side > 0 ? -Math.PI / 2 : Math.PI / 2);
-        places.push([px, pz, yaw]);
+    const L = (alongX ? w : h) * S, Wd = (alongX ? h : w) * S; // length of the bay, width between the long walls
+    // long walls (pod rows) and end walls (console / banner)
+    const longD = alongX ? [3, 2] : [1, 0];   // N,S  or  W,E
+    const endD = alongX ? [0, 1] : [2, 3];    // E,W  or  S,N
+    const wallPt = (d) => { const [dx, dy] = DIRS[d]; return alongX ? (dx ? [cx + dx * L / 2, cz] : [cx, cz + dy * Wd / 2]) : (dx ? [cx + dx * Wd / 2, cz] : [cx, cz + dy * L / 2]); };
+    const doorC = room.doors.map((dr) => [(dr.x + 0.5) * S, (dr.y + 0.5) * S]);
+    // ---- grated central aisle
+    {
+      const aw = 3.0; const lenA = L - 0.2;
+      const a0 = alongX ? new V3(cx - lenA / 2, 0.02, cz + aw / 2) : new V3(cx - aw / 2, 0.02, cz + lenA / 2);
+      const a1 = alongX ? new V3(cx + lenA / 2, 0.02, cz + aw / 2) : new V3(cx - aw / 2, 0.02, cz - lenA / 2);
+      const a2 = alongX ? new V3(cx + lenA / 2, 0.02, cz - aw / 2) : new V3(cx + aw / 2, 0.02, cz - lenA / 2);
+      const a3 = alongX ? new V3(cx - lenA / 2, 0.02, cz - aw / 2) : new V3(cx + aw / 2, 0.02, cz + lenA / 2);
+      const ru = lenA / 2.2, rv = aw / 2.2;
+      B.quad('cryoGrate', a0, a1, a2, a3, new V3(0, 1, 0), alongX ? [0, rv, ru, rv, ru, 0, 0, 0] : [0, 0, rv, 0, rv, ru, 0, ru]);
+      // cyan guide strips down both edges of the aisle
+      for (const sd of [-1, 1]) {
+        if (alongX) box('coveLight', cx, 0.03, cz + sd * (aw / 2 + 0.04), lenA, 0.02, 0.06);
+        else box('coveLight', cx + sd * (aw / 2 + 0.04), 0.03, cz, 0.06, 0.02, lenA);
       }
     }
-    for (const [px, pz, yaw] of places) {
-      const q = new THREE.Quaternion().setFromAxisAngle(UP, yaw);
-      const tilt = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), -0.18);
-      const qf = q.clone().multiply(tilt);
-      const fwd = new V3(Math.sin(yaw), 0, Math.cos(yaw));
-      box('darkMetal', px, 0.06, pz, 0.95, 0.12, 1.05, q);
-      const back = new V3(px, 1.15, pz).addScaledVector(fwd, -0.18);
-      M.compose(back, qf, tmpS.set(0.86, 2.15, 0.08)); B.geo('cryoShell', T_BOX, M);
-      for (const s of [-1, 1]) {
-        const sp = new V3(px, 1.15, pz).addScaledVector(new V3(Math.cos(yaw), 0, -Math.sin(yaw)), s * 0.4);
-        M.compose(sp, qf, tmpS.set(0.07, 2.15, 0.55)); B.geo('cryoShell', T_BOX, M);
+    // ---- pod rows: low, reclined pods head-to-wall, glowing glass lids over dark frosty bases
+    const PITCH = 2.1, nSlots = Math.max(3, Math.floor((L - 4.0) / PITCH));
+    const PHI = 0.3, sinP = Math.sin(PHI), cosP = Math.cos(PHI);
+    let podCount = 0;
+    for (const dl of longD) {
+      const [wxp, wzp] = wallPt(dl);
+      const f = frameAt(wxp, wzp, dl);
+      for (let i = 0; i < nSlots; i++) {
+        const u = (i - (nSlots - 1) / 2) * PITCH;
+        const sp = local(f, u, 0, 0);
+        // keep door openings on the long walls clear
+        let skip = false;
+        for (const [dxc, dzc] of doorC) {
+          const along = (dxc - sp.x) * f.r.x + (dzc - sp.z) * f.r.z, out = (dxc - sp.x) * f.n.x + (dzc - sp.z) * f.n.z;
+          if (Math.abs(out) < 2.2 && Math.abs(along) < 2.05) { skip = true; break; }
+        }
+        if (skip) continue;
+        podCount++;
+        // position along the tilted bed: a = along its length (+ = foot, towards the aisle), b = out of the bed surface
+        const tp = (a, bb) => [0.66 + (-a * sinP) + bb * cosP, 1.17 + a * cosP + bb * sinP];
+        const tb = (key, uu, a, bb, sx, sy, sz) => { const [v, ww] = tp(a, bb); lbox(f, key, u + uu, v, ww, sx, sy, sz, false, PHI); };
+        B.tx = Math.floor(sp.x / S); B.ty = Math.floor(sp.z / S);
+        lbox(f, 'darkMetal', u, 0.17, 1.2, 0.92, 0.34, 1.5);                  // pedestal
+        tb('podBase', 0, 0, 0, 0.98, 0.26, 2.05);                              // bed
+        tb('podBase', 0, -0.9, 0.17, 1.0, 0.5, 0.3);                           // head block
+        tb('podBase', 0, 0.93, 0.09, 1.0, 0.34, 0.26);                         // foot block
+        for (const sd of [-1, 1]) tb('darkMetal', sd * 0.5, 0.0, 0.2, 0.09, 0.2, 1.7);  // rails
+        tb('sleeper', 0, -0.05, 0.19, 0.34, 0.1, 1.15);                        // sleeper under the glass
+        { const [v, ww] = tp(-0.72, 0.28); sphere('sleeper', local(f, u, v, ww), 0.15); }
+        tb('podLid', 0, 0, 0.3, 0.84, 0.1, 1.55);                              // glowing glass lid
+        tb('podLid', 0, 0.02, 0.37, 0.5, 0.07, 1.3);                           // raised dome ridge
+        for (const sd of [-1, 1]) tb('coveLight', sd * 0.43, 0, 0.31, 0.03, 0.12, 1.55); // lid edge glow
+        { const [v, ww] = tp(1.08, 0.09); lplane(f, 'vitals', u, v, ww, 0.5, 0.24, PHI); } // foot-end readout
+        const cp = local(f, u, 0, 1.15);
+        const hx = Math.abs(f.r.x) * 0.55 + Math.abs(f.n.x) * 1.1, hz = Math.abs(f.r.z) * 0.55 + Math.abs(f.n.z) * 1.1;
+        addCollider(cp.x - hx, cp.x + hx, cp.z - hz, cp.z + hz);
       }
-      const top = new V3(px, 2.2, pz).addScaledVector(fwd, -0.02);
-      M.compose(top, qf, tmpS.set(0.86, 0.06, 0.55)); B.geo('cryoShell', T_BOX, M);
-      const gp = new V3(px, 1.2, pz).addScaledVector(fwd, 0.28);
-      M.compose(gp, qf, tmpS.set(0.72, 1.95, 0.05)); B.geo('frost', T_BOX, M);
-      const bp = new V3(px, 0, pz).addScaledVector(fwd, 0.02);
-      M.compose(new V3(bp.x, 1.5, bp.z), qf, tmpS.set(0.26, 0.78, 0.18)); B.geo('sleeper', T_BOX, M);
-      M.compose(new V3(bp.x, 1.9, bp.z), qf, tmpS.set(0.16, 0.16, 0.16)); B.geo('sleeper', T_SPHERE, M);
-      M.compose(new V3(bp.x, 0.85, bp.z), qf, tmpS.set(0.14, 0.58, 0.14)); B.geo('sleeper', T_BOX, M);
-      const glowP = new V3(px, 1.2, pz).addScaledVector(fwd, -0.02);
-      M.compose(glowP, qf, tmpS.set(0.4, 1.7, 0.28)); B.geo('podGlow', T_CYL_OPEN, M);
-      const mp = new V3(px, 2.35, pz).addScaledVector(fwd, 0.15);
-      M.compose(mp, q, tmpS.set(0.45, 0.28, 0.06)); B.geo('darkMetal', T_BOX, M);
-      lplane({ c: new V3(px, 0, pz), r: new V3(Math.cos(yaw), 0, -Math.sin(yaw)), n: fwd, q }, 'vitals', 0, 2.35, 0.2, 0.4, 0.22);
-      addCollider(px - 0.55, px + 0.55, pz - 0.55, pz + 0.55);
+      // low frost mist hugging the base of the row and a cool cove strip along the ceiling above it
+      const mp = local(f, 0, 0.06, 1.1);
+      if (alongX) box('cryoMist', mp.x, 0.06, mp.z, L * 0.94, 0.05, 2.2); else box('cryoMist', mp.x, 0.06, mp.z, 2.2, 0.05, L * 0.94);
+      const cv = local(f, 0, WH - 0.12, 0.2);
+      if (alongX) box('coveLight', cv.x, WH - 0.12, cv.z, L * 0.94, 0.05, 0.1); else box('coveLight', cv.x, WH - 0.12, cv.z, 0.1, 0.05, L * 0.94);
     }
-    box('mist', cx, 0.08, cz, w * S * 0.92, 0.06, h * S * 0.92);
-    if (!mats.mobile) box('mist', cx, 0.22, cz, w * S * 0.8, 0.05, h * S * 0.8);
-    const f = frameAt(cx, y * S + 0.2, 2);
-    lplane(f, 'cryoSign', 0, 2.45, 0.04, 3.4, 0.85);
-    fixture(cx, 1.4, cz, 0x80e0ff, 6, 'glow');
+    room.podCount = podCount;
+    // ---- holographic control console at the front (end nearest the entrance), facing into the bay
+    let bestE = endD[0], bestDist = 1e9;
+    for (const de of endD) {
+      const [ex, ez] = wallPt(de);
+      const dd = doorC.length ? Math.min(...doorC.map(([dx2, dz2]) => Math.hypot(dx2 - ex, dz2 - ez))) : 0;
+      if (dd < bestDist - 0.01) { bestDist = dd; bestE = de; }
+    }
+    room.consoleD = bestE;
+    {
+      const [ex, ez] = wallPt(bestE);
+      const f = frameAt(ex, ez, bestE);
+      B.tx = Math.floor((ex - f.n.x) / S); B.ty = Math.floor((ez - f.n.z) / S);
+      const W0 = 1.35;
+      lbox(f, 'darkMetal', 0, 0.4, W0, 2.0, 0.8, 0.85, true);                                // pedestal
+      lbox(f, 'podBase', 0, 0.08, W0 + 0.02, 2.15, 0.16, 1.0);                               // frosty plinth
+      lbox(f, 'darkMetal', 0, 1.0, W0, 2.02, 1.12, 0.1, false, -0.75);                       // slanted screen housing
+      { const p = local(f, 0, 1.0, W0); const q = f.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), -0.75)); // screen
+        const n = new V3(0, 0, 1).applyQuaternion(q); M.compose(p.addScaledVector(n, 0.056), q, tmpS.set(1.86, 1.0, 1)); B.geo('cryoConsole', T_PLANE, M); }
+      lbox(f, 'coveLight', 0, 0.8, W0 + 0.43, 1.9, 0.03, 0.03);                             // glowing front edge
+      for (const sd of [-1, 1]) { lbox(f, 'podBase', sd * 1.0, 0.7, W0 - 0.3, 0.14, 1.4, 0.4); cyl('cable', local(f, sd * 0.7, 0.95, W0 - 0.4), local(f, sd * 1.15, 0.0, W0 - 0.8), 0.03, T_CYL6); }
+      // floating hologram above the desk (visible from both sides)
+      lplane(f, 'bodyHolo', 0, 1.95, W0 - 0.1, 0.8, 1.2);
+      const ring = local(f, 0, 1.28, W0 + 0.1); torus('holoGlow', ring, new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), -Math.PI / 2), 0.28);
+      const cons = local(f, 0, 1.0, W0 + 0.35);
+      fixture(cons.x, 1.5, cons.z, 0x60e8ff, 7, 'steady');
+      beeps.push(local(f, 0, 1.2, W0 + 0.3));
+      lplane(f, 'cryoSign', 0, 2.98, 0.04, 3.0, 0.75); // overhead title on the wall behind the console
+    }
+    fixture(cx, 1.6, cz, 0x6fc8ff, 6, 'glow');
     room.cryoCenter = new V3(cx, 1.2, cz);
     cryos.push(room.cryoCenter);
   }

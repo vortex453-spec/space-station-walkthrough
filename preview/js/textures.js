@@ -441,3 +441,141 @@ export function fighterHull() {
   g.fillText('KES-07', 256, 400);
   return c;
 }
+
+// ---------- cryo bay redesign ----------
+// dark metal base with frost creeping up from the bottom edge and along seams
+export function podBaseTex() {
+  const [c, g] = canvas(256, 256);
+  const gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#222c38'); gr.addColorStop(1, '#141b24');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 3;
+  for (const y of [64, 150]) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+  g.beginPath(); g.moveTo(128, 0); g.lineTo(128, 256); g.stroke();
+  g.strokeStyle = 'rgba(120,180,215,0.35)'; g.lineWidth = 1;
+  for (const y of [66, 152]) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+  rivets(g, 8, 10, 248, 10, 12); rivets(g, 8, 246, 248, 246, 12);
+  // frost
+  for (let i = 0; i < 70; i++) {
+    const x = R() * 256, y = 256 - Math.pow(R(), 3) * 200, r = 4 + R() * 18;
+    const f = g.createRadialGradient(x, y, 0, x, y, r);
+    f.addColorStop(0, 'rgba(225,244,255,0.32)'); f.addColorStop(1, 'rgba(200,230,250,0)');
+    g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  g.fillStyle = 'rgba(215,240,255,0.55)';
+  for (let i = 0; i < 90; i++) { const x = R() * 256, y = 256 - Math.pow(R(), 1.6) * 90; g.fillRect(x, y, 1 + R() * 2, 3 + R() * 10); }
+  noise(g, 256, 256, 8);
+  return c;
+}
+// glowing glass lid: bright cyan with a soft diagonal sheen and frosted edge
+export function podLidTex() {
+  const [c, g] = canvas(128, 256);
+  const gr = g.createLinearGradient(0, 0, 128, 0);
+  gr.addColorStop(0, '#1c86d8'); gr.addColorStop(0.5, '#4fd2ff'); gr.addColorStop(1, '#1c86d8');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 256);
+  const sh = g.createLinearGradient(0, 0, 128, 256);
+  sh.addColorStop(0.2, 'rgba(255,255,255,0)'); sh.addColorStop(0.38, 'rgba(235,252,255,0.55)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)');
+  sh.addColorStop(0.62, 'rgba(235,252,255,0.28)'); sh.addColorStop(0.72, 'rgba(255,255,255,0)');
+  g.fillStyle = sh; g.fillRect(0, 0, 128, 256);
+  g.strokeStyle = 'rgba(210,245,255,0.55)'; g.lineWidth = 6; g.strokeRect(3, 3, 122, 250);
+  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(230,250,255,${0.1 + R() * 0.25})`; g.fillRect(R() * 128, R() * 256, 1 + R() * 3, 1 + R() * 3); }
+  return c;
+}
+// grated aisle, cyan light bleeding through the slots
+export function cryoGrateTex() {
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = '#0b1218'; g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 16) for (let x = 0; x < 256; x += 32) {
+    const gl = g.createLinearGradient(0, y, 0, y + 12);
+    gl.addColorStop(0, '#0d3a52'); gl.addColorStop(1, '#02070b');
+    g.fillStyle = gl; g.fillRect(x + 3, y + 3, 26, 10);
+  }
+  g.fillStyle = '#2b3944'; for (let x = 0; x < 256; x += 32) g.fillRect(x, 0, 2, 256);
+  g.fillStyle = '#34505f'; for (let y = 0; y < 256; y += 16) g.fillRect(0, y, 256, 1);
+  g.strokeStyle = '#1b2a34'; g.lineWidth = 6; g.strokeRect(0, 0, 256, 256);
+  g.strokeStyle = '#3da8d8'; g.lineWidth = 2; g.strokeRect(6, 6, 244, 244);
+  noise(g, 256, 256, 14);
+  return c;
+}
+// control console screen: body-scan silhouette, graphs and readouts
+export function cryoConsoleTex() {
+  const W = 640, H = 360; const [c, g] = canvas(W, H);
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#04222c'); bg.addColorStop(1, '#021017');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(80,200,230,0.07)'; g.lineWidth = 1;
+  for (let x = 0; x < W; x += 20) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  for (let y = 0; y < H; y += 20) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  const cy = '#5ff0ff', cyd = '#1c8aa8';
+  g.strokeStyle = cy; g.lineWidth = 3; g.strokeRect(6, 6, W - 12, H - 12);
+  g.strokeStyle = cyd; g.lineWidth = 1; g.strokeRect(14, 14, W - 28, H - 28);
+  g.fillStyle = cy; g.font = 'bold 20px monospace'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillText('CRYO STASIS CONTROL', 26, 40);
+  g.fillStyle = cyd; g.font = '14px monospace'; g.fillText('POD ARRAY ONLINE  ·  CREW 16 / 16', 26, 60);
+  g.textAlign = 'right'; g.fillStyle = cy; g.font = 'bold 16px monospace'; g.fillText('04:27:19', W - 26, 40);
+  g.fillStyle = cyd; g.font = '14px monospace'; g.fillText('DAY 4,127', W - 26, 60);
+  // left: bar readouts
+  const labels = ['CORE TEMP', 'O2 FLOW', 'CRYO FLUID', 'HEART RATE', 'NEURAL'];
+  g.textAlign = 'left';
+  labels.forEach((t, i) => {
+    const y = 96 + i * 38; g.fillStyle = cyd; g.font = '12px monospace'; g.fillText(t, 26, y);
+    g.strokeStyle = cyd; g.lineWidth = 1; g.strokeRect(26, y + 6, 150, 12);
+    const v = [0.34, 0.9, 0.78, 0.18, 0.62][i]; g.fillStyle = i === 3 ? '#7ff0b0' : cy; g.fillRect(28, y + 8, 146 * v, 8);
+  });
+  // centre: body scan silhouette
+  const bx = 330, by = 84;
+  g.strokeStyle = 'rgba(95,240,255,0.25)'; g.lineWidth = 1; g.strokeRect(bx - 74, by - 8, 148, 262);
+  const body = new Path2D();
+  body.arc(bx, by + 22, 20, 0, Math.PI * 2);
+  body.moveTo(bx - 12, by + 42); body.lineTo(bx - 56, by + 56); body.lineTo(bx - 70, by + 150); body.lineTo(bx - 56, by + 154); body.lineTo(bx - 42, by + 90);
+  body.lineTo(bx - 38, by + 150); body.lineTo(bx - 44, by + 244); body.lineTo(bx - 14, by + 244); body.lineTo(bx - 4, by + 160); body.lineTo(bx + 4, by + 160);
+  body.lineTo(bx + 14, by + 244); body.lineTo(bx + 44, by + 244); body.lineTo(bx + 38, by + 150); body.lineTo(bx + 42, by + 90);
+  body.lineTo(bx + 56, by + 154); body.lineTo(bx + 70, by + 150); body.lineTo(bx + 56, by + 56); body.lineTo(bx + 12, by + 42); body.closePath();
+  g.fillStyle = 'rgba(60,200,235,0.22)'; g.fill(body);
+  g.shadowColor = cy; g.shadowBlur = 12; g.strokeStyle = cy; g.lineWidth = 2.5; g.stroke(body); g.shadowBlur = 0;
+  g.strokeStyle = 'rgba(160,250,255,0.5)'; g.lineWidth = 1;
+  for (let y = by + 50; y < by + 240; y += 8) { g.beginPath(); g.moveTo(bx - 52, y); g.lineTo(bx + 52, y); g.stroke(); }
+  g.strokeStyle = '#d8ffff'; g.lineWidth = 2; g.beginPath(); g.moveTo(bx - 90, by + 120); g.lineTo(bx + 90, by + 120); g.stroke();
+  g.fillStyle = cy;
+  for (const [px, py, t] of [[bx, by + 22, 'BRAIN'], [bx - 10, by + 86, 'HEART'], [bx + 14, by + 126, 'LUNGS']]) {
+    g.beginPath(); g.arc(px, py, 4, 0, 7); g.fill(); g.font = '11px monospace'; g.textAlign = 'left'; g.fillText(t, px + 52, py - 4);
+    g.strokeStyle = cyd; g.beginPath(); g.moveTo(px + 4, py); g.lineTo(px + 50, py - 4); g.stroke();
+  }
+  // right: graphs
+  const gx = 440;
+  g.strokeStyle = cyd; g.lineWidth = 1; g.strokeRect(gx, 84, 174, 70); g.strokeRect(gx, 166, 174, 70);
+  g.strokeStyle = cy; g.lineWidth = 2; g.beginPath();
+  for (let x = 0; x <= 170; x += 2) { const y = 119 + Math.sin(x * 0.11) * 14 + Math.sin(x * 0.37) * 6; x ? g.lineTo(gx + 2 + x, y) : g.moveTo(gx + 2, y); }
+  g.stroke();
+  g.strokeStyle = '#7ff0b0'; g.beginPath();
+  for (let x = 0; x <= 170; x += 2) { const t = (x % 56) / 56; let y = 201; if (t > 0.3 && t < 0.42) y -= Math.sin((t - 0.3) / 0.12 * Math.PI) * 24; if (t > 0.42 && t < 0.5) y += Math.sin((t - 0.42) / 0.08 * Math.PI) * 10; x ? g.lineTo(gx + 2 + x, y) : g.moveTo(gx + 2, y); }
+  g.stroke();
+  g.fillStyle = cyd; g.font = '11px monospace'; g.fillText('BIOMETRIC TRACE', gx + 6, 98); g.fillText('ECG', gx + 6, 180);
+  // gauge
+  g.strokeStyle = cyd; g.lineWidth = 5; g.beginPath(); g.arc(gx + 36, 292, 28, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = cy; g.beginPath(); g.arc(gx + 36, 292, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * 0.984); g.stroke();
+  g.fillStyle = cy; g.font = 'bold 14px monospace'; g.textAlign = 'center'; g.fillText('98.4%', gx + 36, 297);
+  g.textAlign = 'left'; g.font = '13px monospace'; g.fillStyle = cy;
+  g.fillText('STASIS STABLE', gx + 82, 280); g.fillStyle = cyd; g.fillText('-196.0 C', gx + 82, 298); g.fillText('ALL PODS NOMINAL', gx + 82, 316);
+  g.fillStyle = cyd; g.font = '12px monospace'; g.fillText('POD 07  ·  SCAN 100%', 26, 322);
+  return c;
+}
+// floating hologram: wireframe body scan with a bright scan line (transparent, additive)
+export function bodyHoloTex() {
+  const [c, g] = canvas(256, 384);
+  g.clearRect(0, 0, 256, 384);
+  const cx = 128;
+  const body = new Path2D();
+  body.arc(cx, 52, 26, 0, Math.PI * 2);
+  body.moveTo(cx - 16, 80); body.lineTo(cx - 72, 98); body.lineTo(cx - 90, 210); body.lineTo(cx - 72, 214); body.lineTo(cx - 54, 130);
+  body.lineTo(cx - 50, 210); body.lineTo(cx - 58, 350); body.lineTo(cx - 18, 350); body.lineTo(cx - 6, 230); body.lineTo(cx + 6, 230);
+  body.lineTo(cx + 18, 350); body.lineTo(cx + 58, 350); body.lineTo(cx + 50, 210); body.lineTo(cx + 54, 130);
+  body.lineTo(cx + 72, 214); body.lineTo(cx + 90, 210); body.lineTo(cx + 72, 98); body.lineTo(cx + 16, 80); body.closePath();
+  g.fillStyle = 'rgba(70,210,255,0.16)'; g.fill(body);
+  g.shadowColor = '#5ff0ff'; g.shadowBlur = 10; g.strokeStyle = '#8ff6ff'; g.lineWidth = 3; g.stroke(body); g.shadowBlur = 0;
+  g.strokeStyle = 'rgba(120,240,255,0.45)'; g.lineWidth = 1;
+  for (let y = 100; y < 350; y += 10) { g.beginPath(); g.moveTo(cx - 62, y); g.lineTo(cx + 62, y); g.stroke(); }
+  g.strokeStyle = 'rgba(160,250,255,0.5)'; g.beginPath(); g.moveTo(cx, 78); g.lineTo(cx, 350); g.stroke();
+  g.strokeStyle = '#e8ffff'; g.lineWidth = 3; g.beginPath(); g.moveTo(20, 190); g.lineTo(236, 190); g.stroke();
+  g.fillStyle = '#8ff6ff'; g.font = 'bold 14px monospace'; g.textAlign = 'center'; g.fillText('SCAN OK', cx, 24);
+  return c;
+}

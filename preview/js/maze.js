@@ -48,9 +48,9 @@ export function generateDeck(deck, numDecks, W = 49, H = 49, seedBase = 9001) {
   if (deck === numDecks - 1) addRoom(15, 1, 19, 9, 'bridge'); // Deck 3, north edge, panoramic window
   if (deck === 0) addRoom(17, 39, 15, 9, 'dock');             // Deck 1, south edge hangar
   if (deck === 1) addRoom(19, 17, 11, 9, 'reactor');          // Deck 2, large core chamber
-  if (deck === 0) { addRoom(7, 17, 9, 7, 'cryo'); addRoom(33, 7, 7, 7, 'reactor'); }
-  if (deck === 1) addRoom(35, 5, 9, 7, 'cryo');
-  if (deck === 2) { addRoom(5, 17, 9, 7, 'cryo'); addRoom(37, 29, 7, 7, 'reactor'); }
+  if (deck === 0) { addRoom(9, 19, 7, 3, 'cryo'); addRoom(33, 7, 7, 7, 'reactor'); }
+  if (deck === 1) addRoom(37, 7, 7, 3, 'cryo');
+  if (deck === 2) { addRoom(7, 19, 7, 3, 'cryo'); addRoom(37, 29, 7, 7, 'reactor'); }
 
   let voids = 0;
   for (let a = 0; a < 400 && voids < 7; a++) {
